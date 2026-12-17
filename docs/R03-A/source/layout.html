@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T-2 BROWNIE · 장비와 소지품 전환 시안 R03-A</title>
+<style>
+*{box-sizing:border-box}
+:root{--a:#ffbc4a;--m:#84f6dc;--line:#41605f;--dim:#a0bcba}
+body{background:#080f12;margin:0;overflow:hidden;color:#eff9f6;font-family:"Malgun Gothic",sans-serif;user-select:none}
+main{width:1600px;height:900px;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--fit));overflow:hidden;
+ background:radial-gradient(ellipse 520px 660px at 50% 51%,#295353 0%,#163237 44%,transparent 80%),linear-gradient(120deg,#15262a,#0b181c 30%,#0b181b 70%,#102025)}
+main:before{content:'';position:absolute;inset:0;background-image:linear-gradient(#9ee4d309 1px,transparent 1px),linear-gradient(90deg,#9ee4d309 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(to right,#0003,#000 50%,#0003)}
+header,footer,.title,.row,.tools,.stat,.banner{display:flex;align-items:center}
+header,footer{position:absolute;left:60px;right:60px}
+header{height:101px;border-bottom:2px solid #405a5a}
+header:after{content:'';position:absolute;bottom:-2px;width:269px;height:4px;background:var(--a);transform:skew(-35deg)}
+h1{font-size:37px;letter-spacing:-2px;margin:0 19px 2px 13px}
+.en{font:bold 16px 'Arial Narrow',Arial,sans-serif;color:var(--dim);letter-spacing:2.7px}
+.code{font:bold 16px Consolas,monospace;letter-spacing:1px}
+.hash{height:15px;width:45px;transform:skew(-32deg);background:repeating-linear-gradient(90deg,#54716f 0 5px, transparent 5px 10px);margin-left:20px}
+.stat{margin-left:auto;gap:15px;font-weight:bold;font-size:18px}
+.stat strong{font:bold 30px Arial;color:white}.stat span{color:var(--dim);font:bold 21px Arial}
+.stat i{height:29px;width:1px;background:var(--line);margin:0 13px}
+.hp{display:flex;gap:4px;transform:skew(-13deg);margin:0 4px}
+.hp b{background:var(--m);width:14px;height:16px;box-shadow:0 0 14px #65ebc125}
+.stat svg{width:28px;height:28px;color:var(--m)}
+section{position:absolute;top:239px;width:370px}
+#upper{left:100px} #lower{right:100px}
+.title{height:43px;gap:13px;border-bottom:1px solid var(--line);margin-bottom:20px;padding-bottom:13px}
+.title strong{font-size:23px;letter-spacing:-1px}
+.title:before{content:'';height:18px;width:5px;background:var(--m)}
+.title .code{margin-left:auto;color:var(--m)}
+.title .en{font-size:14px;letter-spacing:2.2px;margin-top:5px}
+button{color:inherit;font:inherit;background:none;border:0;cursor:pointer;padding:0;position:relative}
+button:focus-visible{outline:3px solid white;outline-offset:2px}
+.row{height:132px;width:100%;gap:23px;text-align:left;margin-bottom:54px;border:1px solid #355153;background:linear-gradient(100deg,#213c40,#172c30 80%,#13272b);padding:13px 20px 13px 13px;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.row .art{background:#0d2126;width:104px;height:104px;display:grid;place-items:center;border:1px solid #456669;flex-shrink:0}
+.row .art svg{width:82px;height:82px;filter:drop-shadow(0 5px 0 #0005)}
+.details{flex:1}.details small{color:#a6c3c1;font-weight:bold;font-size:16px}
+.details strong{font-size:26px;display:block;letter-spacing:-.8px;margin:4px 0 15px}
+.value{position:absolute;right:20px;top:21px;color:var(--m);font:bold 18px Consolas}
+.life{background:#0b191b;height:6px;display:block}.life i{height:100%;display:block;background:#75d8c8}
+.row.chosen,.row:hover,.row:focus-visible{background:linear-gradient(90deg,#644d29,#382e1e);border-color:var(--a);box-shadow:inset 5px 0 var(--a)}
+.chosen .art,.row:hover .art{border-color:var(--a);background:#2a271f}
+.row.chosen small,.row.chosen .value{color:var(--a)}
+.row.chosen .life i{background:var(--a)}
+.banner{position:absolute;top:129px;left:528px;width:544px;justify-content:center;gap:15px;text-shadow:0 3px 1px #071716}
+.banner b{font:italic 900 37px 'Arial Black',Arial;letter-spacing:-1.7px}
+.banner strong{font:bold italic 24px 'Arial Black',Arial;letter-spacing:-1px;background:var(--a);padding:1px 13px;color:#112022;text-shadow:none;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+#body{position:absolute;left:571.5px;top:178px;width:457px;height:569px;touch-action:none;cursor:grab;filter:drop-shadow(0 5px 5px #0005)}
+#body:active{cursor:grabbing}
+#scope{position:absolute;inset:0;pointer-events:none}
+.wire{stroke:#70b6ae;opacity:.52;fill:none;stroke-width:1.7}.wire.lit{stroke:var(--a);opacity:1;stroke-width:2.3}
+.tools{position:absolute;width:440px;left:580px;top:770px;justify-content:center;gap:17px;color:#b2d1ce;font-size:16px;font-weight:bold}
+.tools button{color:#d5efec;min-width:72px;height:35px;border:1px solid #456460;background:#172b2d;padding:0 12px;font-size:15px}
+.tools button:hover{border-color:var(--a);color:var(--a)}
+footer{top:828px;height:72px;border-top:1px solid #365254;gap:15px;color:#b8cecb;font-size:17px;font-weight:bold}
+footer b{color:var(--a);font:bold 17px Consolas}
+footer .code{margin-left:auto;color:#8faca9;font-size:15px}
+#tip{position:absolute;z-index:3;pointer-events:none;background:#071316f5;box-shadow:0 6px 22px #0007;border:1px solid #6e9e95;border-top:3px solid var(--a);padding:14px 20px;font-size:18px;font-weight:bold}
+#tip small{display:block;margin-top:6px;color:var(--m);font-size:15px}
+/*PAGES_CSS*/
+</style>
+<main id="screen">
+<div id="play" hidden>
+ <img alt="기존 브라우니 테스트 월드 화면" src="data:image/png;base64,/*PLAY_IMAGE*/">
+ <div class="launch">
+  <div class="en">T-2 BROWNIE　 //　 R03-A</div>
+  <button id="open"><kbd>E</kbd> 장비 열기 <span>❯</span></button>
+  <p>장비 → 소지품 → 닫기</p>
+ </div>
+ <span class="sample">조작 시안 · 배경은 테스트 월드 캡처입니다</span>
+</div>
+<div id="menu">
+<header>
+<svg width="53" height="50" viewBox="0 0 53 50" fill="#ffbc4a"><path d="M0 9L26 22 52 9V19L26 32 0 19ZM6 26L26 36 46 26V35L26 46 6 35Z"/><path fill="#ecf7f1" d="M18 7L26 2 34 7 26 12Z"/></svg>
+<nav aria-label="인벤토리 화면">
+ <button id="gearTab" aria-controls="gear"><b>01</b> 장비 <span class="en">EQUIPMENT</span></button>
+ <button id="itemsTab" aria-controls="items"><b>02</b> 소지품 <span class="en">INVENTORY</span></button>
+</nav>
+<div class="stat">
+<svg viewBox="0 0 28 28" fill="currentColor"><path d="M10 2H18V10H26V18H18V26H10V18H2V10H10Z"/></svg>
+체력 <div class="hp"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+<div><strong>20</strong><span> / 20</span></div><i></i>
+<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 6L14 2 25 6V14Q24 21 14 26Q4 21 3 14Z"/></svg>
+방어력 <strong>15</strong></div>
+</header>
+<div id="gear">
+<svg id="scope" viewBox="0 0 1600 900">
+<defs>
+<radialGradient id="glow"><stop stop-color="#7bffdc" stop-opacity=".35"/><stop offset="1" stop-color="#7bffdc" stop-opacity="0"/></radialGradient>
+<pattern id="ticks" width="24" height="14" patternUnits="userSpaceOnUse"><path d="M0 0H11" stroke="#91c9c1" stroke-width="2"/></pattern>
+</defs>
+<g transform="translate(800 451)" fill="none" stroke="#70cfbf">
+<circle r="221" opacity=".17"/><circle r="235" stroke-dasharray="1.5 8.75" stroke-width="6" opacity=".3"/>
+<circle r="250" stroke-dasharray="56 336.7" transform="rotate(38)" opacity=".46" stroke-width="2"/>
+<path d="M-264 0H-194M194 0H264M0 -254V-210M0 190V264" opacity=".36"/>
+<path d="M-181 -203h-25v26M181 -203h25v26M-181 203h-25v-26M181 203h25v-26" opacity=".42" stroke-width="2"/>
+<rect x="236" y="-153" width="16" height="306" fill="url(#ticks)" stroke="none" opacity=".65"/>
+</g>
+<g transform="translate(800 724)">
+<ellipse rx="260" ry="58" fill="url(#glow)"/>
+<ellipse rx="145" ry="17" fill="#061214" opacity=".69"/>
+<g fill="none" stroke="#80efd0"><ellipse rx="173" ry="23" opacity=".64" stroke-width="2"/>
+<ellipse rx="196" ry="31" opacity=".4"/><ellipse rx="207" ry="35" stroke-dasharray="35 9 4 9" opacity=".68" stroke-width="2"/></g>
+</g>
+<g id="wires"></g>
+</svg>
+<div class="banner"><strong>T-2</strong><b>BROWNIE</b></div>
+<canvas id="body" width="620" height="772" tabindex="0" aria-label="비무장 브라우니. 드래그 또는 좌우 방향키로 회전"></canvas>
+<section id="upper" aria-label="상체 방어구">
+<div class="title"><strong>상체</strong><span class="en">UPPER BODY</span></div>
+<div id="upperSlots"></div>
+</section>
+<section id="lower" aria-label="하체 방어구">
+<div class="title"><strong>하체</strong><span class="en">LOWER BODY</span></div>
+<div id="lowerSlots"></div>
+</section>
+<div class="tools"><svg width="23" height="22" viewBox="0 0 24 22" fill="none" stroke="#84f6dc" stroke-width="2"><path d="M4 13C-6 3 30 3 20 13M7 16Q12 18 17 16M16 8L20 14 24 8"/></svg>드래그로 회전<button id="reset">정면</button><button id="pause" aria-pressed="false">Ⅱ　일시정지</button></div>
+</div>
+<div id="items" hidden>
+ <div class="store">
+  <div class="title"><strong>소지품</strong><span class="en">INVENTORY</span><span class="code" id="capacity"></span></div>
+  <div class="grid" id="bag" role="group" aria-label="소지품 27칸"></div>
+  <div class="title second"><strong>핫바</strong><span class="en">HOTBAR</span><span class="code">1 – 9</span></div>
+  <div class="grid" id="bar" role="group" aria-label="핫바 9칸"></div>
+  <div class="selection"><span class="marker"></span><span id="selected" aria-live="polite"></span></div>
+ </div>
+ <div class="utility">
+  <div class="title"><strong>제작</strong><span class="en">CRAFTING</span><span class="code">2 × 2</span></div>
+  <div class="recipe">
+   <div id="craft" role="group" aria-label="제작 재료 4칸"></div>
+   <svg width="56" height="36" viewBox="0 0 56 36" fill="none" stroke="currentColor" stroke-width="4"><path d="M4 18H50M35 3L50 18 35 33"/></svg>
+   <div id="out" aria-label="제작 결과"></div>
+  </div>
+  <div class="result"><span>제작 예시</span>참나무 판자 <b>× 4</b></div>
+  <div class="title second"><strong>보조 손</strong><span class="en">OFFHAND</span></div>
+  <div class="carry"><div id="hand" aria-label="보조 손 슬롯"></div>
+   <div class="details"><strong>방패</strong><small>내구도 <b>96%</b></small><span class="life"><i style="width:96%"></i></span></div>
+  </div>
+ </div>
+</div>
+<footer><b>R03-A</b>화면 전환 시안<span style="color:#54716f">/</span>아이템과 수치는 예시입니다
+ <button id="next"><kbd>E</kbd><span id="action">소지품으로</span></button>
+ <button id="exit"><kbd>Esc</kbd>닫기</button>
+</footer>
+<div id="tip" role="tooltip" hidden></div>
+</div>
+</main>
+<script>
+const screenEl=document.getElementById('screen');
+function fit(){document.documentElement.style.setProperty('--fit',Math.min(innerWidth/1600,innerHeight/900))}
+fit(); window.addEventListener('resize',fit);
+const model=/*MODEL*/;
+/*RENDER*/
+/*SLOTS*/
+/*PAGES*/
+</script></html>

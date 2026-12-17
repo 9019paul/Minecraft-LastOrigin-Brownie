@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T-2 브라우니 | 기본 동작</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e181c;color:#e5f2ef;font:15px/1.6 "Malgun Gothic",sans-serif}
+main{max-width:1024px;margin:auto;padding:20px 24px}
+h1{font-size:22px;margin:0}h1 b{font:700 19px monospace;color:#17232a;background:#ffbd58;padding:3px 8px;display:inline-block;margin-right:10px}
+nav,header,footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header{justify-content:space-between}
+header span{color:#93b4b4;font:13px monospace}nav{margin:18px 0 14px}
+button,select{font:inherit;font-weight:bold;background:#203437;color:#e2efef;padding:7px 13px;border:2px solid #476568;cursor:pointer}
+button[aria-pressed=true],button:hover,select:hover{background:#48381d;color:#ffce75;border-color:#ffc461}
+figure{margin:0;border:2px solid #476568;position:relative;background:#182326}
+img{width:100%;display:block;aspect-ratio:16/9;image-rendering:pixelated}
+figcaption{position:absolute;top:10px;left:10px;background:#0c1b23d9;color:#91f4d0;padding:4px 10px;font-weight:700}
+footer{padding-top:12px}input{accent-color:#83edcb;min-width:80px;flex:1}output{color:#91f4d0;font:15px monospace}
+p{margin:12px 0 0}small{color:#9db8bb}
+@media(max-width:560px){main{padding:12px}button,select{font-size:13px;padding:6px}figcaption{font-size:12px}}
+</style>
+<main>
+<header><h1><b>T-2</b>브라우니 기본 동작</h1><span>JAVA 1.21.1 / 2026.12.16</span></header>
+<nav aria-label="동작 선택"></nav>
+<figure><img id="scene" alt="게임 내 3인칭 화면"><figcaption></figcaption></figure>
+<footer>
+<button id="play">일시정지</button><button id="prev" aria-label="이전 프레임">◀</button>
+<input type="range" id="seek" min="0" value="0" aria-label="프레임 선택">
+<button id="next" aria-label="다음 프레임">▶</button><output></output>
+<select aria-label="재생 속도"><option value="1">1배속</option><option value="0.5" selected>0.5배속</option><option value="0.25">0.25배속</option></select></footer>
+<p id="note"></p>
+<small>싱글플레이에서 촬영한 연속 화면입니다. 방향키로 한 장씩 확인하고 스페이스바로 재생을 전환할 수 있습니다.</small>
+</main>
+<script>
+const clips=[["낮춘 걸음","Shift를 누르고 움직이면 양발을 번갈아 내딛고, 멈추면 한쪽 무릎을 댑니다.",["f63","f64","f65","f66","f67","f68","f69","f70","f71","f72","f73","f74","f75","f76","f77","f78","f79","f80","f81","f82","f83","f84","f85","f86","f87","f88","f89","f90","f91","f92","f93","f94","f95","f96"],50],["낮은 포복","Z를 누르면 무릎을 굽히며 몸을 낮춥니다. 이후 이동 거리에 맞춰 팔과 반대쪽 다리가 번갈아 움직입니다.",["f103","f104","f105","f106","f107","f108","f109","f110","f111","f112","f113","f114","f115","f116","f117","f118","f119","f120","f121","f122","f123","f124","f125","f126","f127","f128","f129","f130","f131"],50],["점프와 착지","도약, 낙하, 착지 후 다시 일어나는 순간을 이어서 확인합니다.",["f29","f30","f31","f32","f33","f34","f35","f36","f37","f38","f39","f40","f41","f42","f43","f44","f45","f46","f47","f48","f49","f50"],50],["음식 섭취","빵을 든 손이 얼굴로 올라갔다가 내려옵니다.",["f170","f172","f174","f176","f178","f180","f182","f184","f186","f188","f190","f192","f194","f196","f198","f200","f202","f204","f206"],100],["음료 섭취","우유를 마시고 빈 양동이를 다시 내립니다.",["f328","f330","f332","f334","f336","f338","f340","f342","f344","f346","f348","f350","f352","f354","f356","f358","f360","f362","f364","f366","f368"],100],["피격","피해를 입을 때 상체가 젖혀졌다가 원래 자세로 돌아옵니다.",["f228","f229","f230","f231","f232","f233","f234","f235","f236","f237","f238","f239","f240"],50],["사망","무릎이 꺾인 다음 옆으로 쓰러지는 동작입니다. 마인크래프트의 사망 화면이 함께 표시됩니다.",["f254","f255","f256","f257","f258","f259","f260","f261","f262","f263","f264","f265","f266","f267","f268","f269","f270","f271","f272","f273","f274","f275"],50]];
+const el=s=>document.querySelector(s), img=el('#scene'), seek=el('#seek'), play=el('#play');
+let timer,clip,frames=[],i=0;
+function show(k){
+ i=(k+frames.length)%frames.length;seek.value=i;img.src=frames[i].src;
+ el('output').textContent=(i+1)+' / '+frames.length;
+ el('figcaption').textContent=clip[0];
+}
+function stop(){clearTimeout(timer);timer=null;play.textContent='재생'}
+function run(){
+ play.textContent='일시정지';
+ timer=setTimeout(()=>{show(i+1);run()},i===frames.length-1 ? 680 : clip[3]/Number(el('select').value));
+}
+function choose(n){
+ stop();clip=clips[n];frames=clip[2].map(f=>{let im=new Image();im.src='frames/'+f+'.png';return im});
+ seek.max=frames.length-1;el('#note').textContent=clip[1];show(0);
+ document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(n===j)));
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)run()
+}
+clips.forEach(([name],n)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(n);el('nav').append(b)});
+play.onclick=()=>timer?stop():run();
+seek.oninput=()=>{stop();show(+seek.value)};
+el('#prev').onclick=()=>{stop();show(i-1)};el('#next').onclick=()=>{stop();show(i+1)};
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('button,select,input'))return;
+ if(e.code==='Space'){e.preventDefault();play.click()}
+ if(e.key==='ArrowLeft')el('#prev').click();
+ if(e.key==='ArrowRight')el('#next').click();
+});
+choose(0);
+</script></html>

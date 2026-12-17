@@ -1,0 +1,52 @@
+[hidden]{display:none!important}
+header:after{display:none}
+nav,nav button,footer button,.launch button,.selection,.recipe,.carry,.result{display:flex;align-items:center}
+nav{height:100%;gap:30px;margin-left:22px}
+nav button{height:100%;gap:14px;padding:0 12px;font-size:28px;font-weight:bold;color:#8fa9a9;letter-spacing:-1px}
+nav b{font:bold 18px Consolas;color:var(--dim)}
+nav .en{font-size:14px;letter-spacing:2px}
+nav button[aria-current="page"]{color:white}
+nav button[aria-current="page"] b,nav button:hover,footer button:hover{color:var(--a)}
+nav button[aria-current="page"]:after{content:'';position:absolute;height:4px;bottom:-2px;left:0;right:0;transform:skew(-35deg);background:var(--a)}
+kbd{font:700 19px Consolas;color:#eef9f7;border:1px solid #77908e;box-shadow:0 2px #4b6261;background:#1b3236;min-width:35px;padding:4px 9px;text-align:center}
+footer button{font-size:19px;gap:12px;height:54px;padding:0 9px}
+#next{margin-left:auto;margin-right:15px;color:var(--a)}
+#next kbd,.launch kbd{color:#18272a;background:var(--a);border-color:#ffda88;box-shadow:0 2px #ad782d}
+#next:hover{color:#ffe1a5}
+#play,#play img,#play:after{position:absolute;inset:0;width:100%;height:100%}
+#play:after{content:'';background:linear-gradient(#051619bd,#081c2744 42%,#0a191a09 67%)}
+.launch,.sample{position:absolute;z-index:1}
+.launch{left:50%;top:142px;transform:translateX(-50%);text-align:center}
+.launch .en{color:#f0f9f6;font-size:18px}
+.launch button{justify-content:center;background:#0e2228f7;gap:23px;color:white;border:2px solid var(--a);box-shadow:0 8px 24px #0003;width:340px;height:90px;margin-top:20px;font-size:30px;font-weight:700}
+.launch button:hover{background:#203c42}
+.launch button span{font-size:19px;color:var(--a)}
+.launch kbd{font-size:26px;min-width:47px}
+.launch p{font-weight:700;font-size:20px;margin:18px 0;color:white;text-shadow:0 2px 5px #0e1e23}
+.sample{right:34px;top:27px;font-size:16px;color:#d9e8e7}
+#items{position:absolute;inset:101px 0 72px;background:linear-gradient(90deg,#0a171b15,#0a171b99,#0a171b30)}
+.store,.utility{position:absolute;top:75px;width:882px;left:100px}
+.utility{left:1060px;width:440px}
+.utility:before{position:absolute;content:'';width:1px;top:0;bottom:0;left:-39px;background:linear-gradient(transparent,#44625f 12%,#44625f 88%,transparent)}
+.grid,#craft{display:grid;grid-template-columns:repeat(9,90px);gap:9px}
+.slot{width:90px;height:90px;display:grid;place-items:center;background:linear-gradient(135deg,#294349,#182d31);border:1px solid #476664;box-shadow:inset 0 3px #0e2124;position:relative}
+.slot.empty{background:#14282c9e;border:1px solid #344c4f}
+.slot svg{width:65px;height:65px;filter:drop-shadow(0 4px 0 #0006)}
+.qty,.key{position:absolute;right:7px;bottom:3px;font:bold 23px Arial;text-shadow:2px 2px #071212,-1px -1px #071212}
+.key{color:#a8c7c5;right:auto;left:6px;bottom:auto;top:3px;font:bold 16px Consolas}
+.slot[aria-pressed="true"],.slot:is(button):hover,.slot:focus-visible{border-color:var(--a);background:#41402b;box-shadow:inset 0 0 0 2px var(--a)}
+.slot[aria-pressed="true"] .key{color:var(--a)}
+.second{margin-top:50px}
+.selection{height:58px;gap:12px;font-size:18px;color:#e8f2ee;font-weight:bold}
+.marker{width:9px;height:9px;background:var(--a);transform:rotate(45deg)}
+.recipe{height:189px;justify-content:space-between;color:var(--m)}
+#craft{grid-template-columns:repeat(2,90px)}
+#out .slot{border-color:var(--m);width:114px;height:114px;color:white;background:linear-gradient(125deg,#2b5351,#183533)}
+#out svg,.carry svg{width:80px;height:80px}
+.result{height:67px;margin-top:32px;background:#1c3438;border-left:4px solid var(--m);font-size:20px;font-weight:bold;gap:22px;padding:0 19px}
+.result span{font-size:17px;color:var(--dim)}.result b{margin-left:auto;color:var(--m);font:700 21px Consolas}
+.carry{gap:26px}.carry .slot{width:112px;height:112px}
+.carry small{display:block;margin-bottom:8px}.carry small b{float:right;color:var(--m);font:700 18px Consolas}
+#items .title strong{font-size:25px}
+#items .title .code{font-size:18px}
+#tip{white-space:nowrap}

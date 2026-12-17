@@ -1,0 +1,336 @@
+package dev.lastorigin.brownie.client;
+
+import com.mojang.logging.LogUtils;
+import com.mojang.math.Axis;
+import dev.lastorigin.brownie.BrownieShot;
+import dev.lastorigin.brownie.BoundEquipment;
+import dev.lastorigin.brownie.T2Brownie;
+import java.io.IOException;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+@Mod(value = T2Brownie.MOD_ID, dist = Dist.CLIENT)
+public final class BrownieClient {
+    private static final String CATEGORY = "key.categories.lao_t2_brownie";
+    private final KeyMapping proneKey = new KeyMapping("key.lao_t2_brownie.prone", GLFW.GLFW_KEY_Z, CATEGORY);
+    private final KeyMapping toggle = new KeyMapping("key.lao_t2_brownie.toggle", GLFW.GLFW_KEY_B, CATEGORY);
+    private final KeyMapping equipment = new KeyMapping("key.lao_t2_brownie.equipment", GLFW.GLFW_KEY_V, CATEGORY);
+    private float knee, kneeOld;
+    private int requested = -1;
+    private BrownieModel model;
+    private BrownieMotion motion = new BrownieMotion();
+    private LocalPlayer owner;
+    private boolean enabled = true;
+    private boolean prone;
+    private boolean attackClicked;
+    private Mode activeShot;
+    private int started;
+    private int nextShot;
+    private int step;
+
+    private enum Mode {
+        STANDING("standing"), RUNNING("running"), PRONE("prone");
+        final String id;
+
+        Mode(String id) {
+            this.id = id;
+        }
+    }
+
+    public BrownieClient(IEventBus modBus) {
+        modBus.addListener(this::keys);
+        modBus.addListener(this::resources);
+        modBus.addListener(new BrownieHud(() -> enabled && model != null)::register);
+        NeoForge.EVENT_BUS.addListener(this::tick);
+        NeoForge.EVENT_BUS.addListener(this::attack);
+        NeoForge.EVENT_BUS.addListener(this::renderPlayer);
+        NeoForge.EVENT_BUS.addListener(this::renderHand);
+        NeoForge.EVENT_BUS.addListener(this::openInventory);
+        NeoForge.EVENT_BUS.addListener(this::onKey);
+        NeoForge.EVENT_BUS.addListener(this::onMouse);
+    }
+
+    private void openInventory(ScreenEvent.Opening event) {
+        Minecraft game = Minecraft.getInstance();
+        if (!enabled || model == null || game.player == null || game.player.isSpectator()
+                || game.player.containerMenu != game.player.inventoryMenu || event.getCurrentScreen() != null
+                || event.getNewScreen() == null || event.getNewScreen().getClass() != InventoryScreen.class) return;
+        event.setNewScreen(new BrownieInventoryScreen(game.player, () -> model));
+    }
+
+    private void protectHiddenTool() {
+        Minecraft game = Minecraft.getInstance();
+        if (game.screen == null && equipped() && BoundEquipment.selected(owner)) {
+            // Do not drop or swap an ordinary tool hidden under the character equipment.
+            game.options.keyDrop.consumeClick();
+            game.options.keySwapOffhand.consumeClick();
+        }
+    }
+
+    private void onMouse(InputEvent.MouseButton.Post event) {
+        protectHiddenTool();
+    }
+
+    private void onKey(InputEvent.Key event) {
+        protectHiddenTool();
+        // A held key can still generate GLFW repeats after the third press closed the menu.
+        Minecraft game = Minecraft.getInstance();
+        if (enabled && game.screen == null && event.getAction() == GLFW.GLFW_REPEAT
+                && game.options.keyInventory.matches(event.getKey(), event.getScanCode())) {
+            game.options.keyInventory.consumeClick();
+        }
+    }
+
+    private void keys(RegisterKeyMappingsEvent event) {
+        event.register(proneKey);
+        event.register(toggle);
+        event.register(equipment);
+    }
+
+    private void resources(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) resources -> {
+            try {
+                model = new BrownieModel(resources);
+            } catch (IOException | RuntimeException failure) {
+                model = null;
+                LogUtils.getLogger().error("Could not load Brownie animation resources", failure);
+            }
+        });
+    }
+
+    private void announce() {
+        owner.displayClientMessage(enabled
+            ? Component.translatable("message.lao_t2_brownie.mode",
+                Component.translatable(prone ? "message.lao_t2_brownie.prone" : "message.lao_t2_brownie.auto"))
+            : Component.translatable("message.lao_t2_brownie.off"), true);
+    }
+
+    private boolean moving() {
+        return owner.walkAnimation.speed() > 0.035F;
+    }
+
+    private void attack(InputEvent.InteractionKeyMappingTriggered event) {
+        if (event.isUseItem() && owner != null && BoundEquipment.selected(owner)) {
+            select(-1);
+            return;
+        }
+        if (!event.isAttack() || !equipped()) return;
+        // The same event covers the initial swing and continued block breaking.
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        attackClicked = true;
+    }
+
+    private void select(int slot) {
+        requested = slot;
+        PacketDistributor.sendToServer(new BoundEquipment.Selection(slot));
+        activeShot = null;
+        prone = false;
+    }
+
+    private void tick(ClientTickEvent.Post event) {
+        Minecraft game = Minecraft.getInstance();
+        boolean clicked = attackClicked;
+        attackClicked = false;
+        if (owner != game.player) {
+            owner = game.player;
+            motion = new BrownieMotion();
+            requested = -1;
+            knee = kneeOld = 0;
+            prone = false;
+            activeShot = null;
+            nextShot = 0;
+            clicked = false;
+        }
+        if (owner != null && !game.isPaused()) {
+            if (requested >= 0 && (owner.getInventory().selected != requested || !visible())) select(-1);
+            kneeOld = knee;
+            if (!BrownieMotion.onLand(owner) || !owner.isAlive()) prone = false;
+            motion.tick(owner, prone);
+            boolean low = owner.isCrouching() && !prone && !owner.isVisuallySwimming() && owner.onGround();
+            knee = Mth.approach(knee, low ? 1 : 0, .25F);
+        }
+        if (owner == null || game.screen != null || game.getOverlay() != null || game.isPaused() || !game.isWindowActive()) {
+            while (toggle.consumeClick() | proneKey.consumeClick() | equipment.consumeClick()) {
+                // Ignore input queued while a menu or another window had focus.
+            }
+            return;
+        }
+        while (toggle.consumeClick()) {
+            if (requested >= 0 || BoundEquipment.selected(owner)) select(-1);
+            enabled = !enabled;
+            activeShot = null;
+            prone = false;
+            announce();
+        }
+        while (equipment.consumeClick()) {
+            if (!visible()) continue;
+            if (BoundEquipment.legacyCard(owner)) {
+                owner.displayClientMessage(Component.translatable("message.lao_t2_brownie.card"), true);
+                continue;
+            }
+            select(requested >= 0 || BoundEquipment.selected(owner) ? -1 : owner.getInventory().selected);
+            owner.displayClientMessage(Component.translatable("message.lao_t2_brownie."
+                + (requested >= 0 ? "draw" : "stow")), true);
+        }
+        while (proneKey.consumeClick()) {
+            if (!visible() || !BrownieMotion.onLand(owner)) continue;
+            prone = !prone;
+            activeShot = null;
+            announce();
+        }
+        if (!equipped()) {
+            activeShot = null;
+            return;
+        }
+        int now = owner.tickCount;
+        if (now < nextShot) return;
+        if (!clicked && !game.options.keyAttack.isDown()) {
+            activeShot = null;
+            return;
+        }
+        Mode selected = owner.isSprinting() ? Mode.RUNNING : Mode.STANDING;
+        if (prone) selected = Mode.PRONE;
+        // The running loop contains two shots, one on each alternating step.
+        step = selected == Mode.RUNNING && activeShot == Mode.RUNNING ? 1 - step : 0;
+        activeShot = selected;
+        started = now;
+        BrownieShot shot = new BrownieShot(selected == Mode.RUNNING);
+        nextShot = now + shot.interval(owner);
+        PacketDistributor.sendToServer(shot);
+    }
+
+    private boolean visible() {
+        return enabled && model != null && owner != null && !owner.isInvisible()
+            && owner.isAlive() && !owner.isSpectator() && !owner.isSleeping()
+            && !owner.isPassenger() && !owner.isFallFlying();
+    }
+
+    private boolean equipped() {
+        return visible() && BrownieShot.available(owner);
+    }
+
+    private void renderPlayer(RenderPlayerEvent.Pre event) {
+        if (event.getEntity() != owner || owner == null) return;
+        boolean dying = enabled && model != null && owner.isDeadOrDying() && !owner.isSpectator()
+            && !owner.isInvisible() && !owner.isRemoved();
+        if (!visible() && !dying) return;
+        float partial = event.getPartialTick();
+        boolean crawling = !dying && (prone || owner.isVisuallyCrawling());
+        boolean armed = !dying && equipped();
+        float amount = Mth.lerp(partial, kneeOld, knee);
+        float blend = amount*amount*(3-2*amount);
+        boolean kneeling = blend > 0 && !crawling && !owner.isVisuallySwimming() && !dying;
+        boolean aiming = armed && (activeShot != null || prone);
+        String clip;
+        float ticks = owner.tickCount + partial;
+        if (dying) {
+            clip = "idle";
+        } else if (armed && activeShot != null) {
+            clip = kneeling ? "fire.kneel" : "fire." + activeShot.id;
+            ticks = owner.tickCount - started + partial + (kneeling ? 0 : step * 5);
+        } else if (armed && prone) {
+            clip = "fire.prone";
+            ticks = 0;
+        } else if (crawling) {
+            clip = "idle";
+        } else if (kneeling) {
+            clip = "kneel";
+        } else if (moving()) {
+            clip = owner.isSprinting() ? "sprint" : "walk";
+        } else {
+            clip = "idle";
+        }
+        var stack = event.getPoseStack();
+        stack.pushPose();
+        if (owner.isCrouching()) stack.translate(0, owner.getScale() / 8F, 0);
+        float yaw = aiming || crawling || owner.isSwimming()
+            ? owner.getViewYRot(partial) : Mth.rotLerp(partial, owner.yBodyRotO, owner.yBodyRot);
+        stack.mulPose(Axis.YP.rotationDegrees(180 - yaw));
+        float scale = owner.getScale() * .053F;
+        stack.scale(scale, scale, scale);
+        float swim = armed || dying || crawling || (!owner.isInWater() && !owner.isVisuallySwimming()) ? 0 : owner.getSwimAmount(partial);
+        if (swim > 0) {
+            // Rotate around the middle of the body, lowering it into the swimming hitbox.
+            stack.translate(0, Mth.lerp(swim, 16F, 5.7F), 0);
+            float pitch = owner.isInWater() ? owner.getViewXRot(partial) : 0;
+            stack.mulPose(Axis.XP.rotationDegrees((-90 - pitch) * swim));
+            stack.translate(0, -16, 0);
+        }
+        var vanilla = event.getRenderer().getModel();
+        if (!armed) {
+            // PlayerRenderer has set the actual main/offhand poses before RenderPlayerEvent.Pre.
+            vanilla.attackTime = owner.getAttackAnim(partial);
+            vanilla.prepareMobModel(owner, 0, 0, partial);
+            vanilla.setupAnim(owner, owner.walkAnimation.position(partial), owner.walkAnimation.speed(partial),
+                owner.tickCount+partial, Mth.wrapDegrees(owner.getViewYRot(partial)-yaw), owner.getViewXRot(partial));
+        }
+        model.draw(stack, event.getMultiBufferSource(), event.getPackedLight(), owner,
+            armed ? "rifle." + clip : clip, ticks / 20F, partial, armed, swim, vanilla, kneeling ? blend : 0, motion.sample(owner, partial, kneeling ? blend : 0, armed, swim));
+        stack.popPose();
+        event.setCanceled(true);
+    }
+
+    private void renderHand(RenderHandEvent event) {
+        if (!visible()) return;
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            if (equipped()) event.setCanceled(true);
+            return;
+        }
+        boolean empty = !equipped() && owner.getMainHandItem().isEmpty() && event.getItemStack().isEmpty();
+        if (!empty && !equipped()) return;
+        var stack = event.getPoseStack();
+        stack.pushPose();
+        if (empty) {
+            int side = owner.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+            float progress = event.getSwingProgress();
+            float swing = Mth.sin(Mth.sqrt(progress) * Mth.PI);
+            float lift = Mth.sin(Mth.sqrt(progress) * Mth.TWO_PI);
+            float reach = Mth.sin(progress * Mth.PI);
+            float swim = owner.getSwimAmount(event.getPartialTick());
+            float stroke = swim * Mth.cos((owner.tickCount + event.getPartialTick()) * .28F);
+            stack.translate(side * (.32 - swing * .19 + stroke * .05),
+                -.28 - event.getEquipProgress() * .42 + lift * .155 - swim * .08, -.48 - reach * .28);
+            stack.mulPose(Axis.YP.rotationDegrees(side * (24 + 10 * stroke + 25 * swing)));
+            stack.mulPose(Axis.ZP.rotationDegrees(-side * 18 * Mth.sin(progress*progress*Mth.PI)));
+            stack.mulPose(Axis.XP.rotationDegrees(127 - swing * 22 - lift * 9));
+            stack.scale(.061F, .061F, .061F);
+            model.drawArm(stack, event.getMultiBufferSource(), event.getPackedLight(), side == 1);
+        } else {
+            drawEquipment(event);
+        }
+        stack.popPose();
+        event.setCanceled(true);
+    }
+
+    private void drawEquipment(RenderHandEvent event) {
+        var stack = event.getPoseStack();
+        float elapsed = owner.tickCount - started + event.getPartialTick();
+        float kick = activeShot == null ? 0 : Math.max(0, 1 - elapsed / 4);
+        stack.translate(.30, -.38 + .025 * kick, -.55 + .07 * kick);
+        stack.mulPose(Axis.YP.rotationDegrees(9));
+        stack.mulPose(Axis.XP.rotationDegrees(3 + kick * 5));
+        stack.scale(.052F, .052F, .052F);
+        model.drawEquipment(stack, event.getMultiBufferSource(), event.getPackedLight());
+    }
+}

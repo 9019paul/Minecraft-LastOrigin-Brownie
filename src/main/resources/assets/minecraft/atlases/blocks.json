@@ -1,0 +1,5 @@
+{
+  "sources": [
+    { "type": "minecraft:single", "resource": "lao_t2_brownie:entity/brownie" }
+  ]
+}

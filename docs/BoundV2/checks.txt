@@ -1,0 +1,22 @@
+POSE OK 45 attached login
+POSE OK 67 sneak
+POSE OK 86 V active
+POSE OK 95 sneak action
+POSE OK 150 restore pick
+POSE OK 163 Q F hidden tool protected
+POSE OK 163 V with tool
+POSE OK 178 bag unchanged
+POSE OK 195 V off
+POSE OK 217 B off
+POSE OK 235 B on and drawn
+POSE OK 264 death
+POSE OK 304 respawn stowed
+POSE OK 320 attached respawn
+POSE OK 340 reactivate after respawn
+POSE OK 32 stored after relog
+POSE OK 52 stone setup
+POSE OK 80 mined stone
+POSE OK 96 V before shovel
+POSE OK 114 shovel use
+POSE OK 114 auto stow use
+POSE COMPLETE

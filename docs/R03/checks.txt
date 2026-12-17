@@ -1,0 +1,24 @@
+PIXEL OK 48 server setup
+PIXEL GUI 640 360
+PIXEL OK 61 menu instance
+PIXEL OK 66 take helmet
+PIXEL OK 66 cursor across tabs
+PIXEL OK 81 equip
+PIXEL OK 107 craft result
+PIXEL OK 125 craft accounting
+PIXEL OK 130 third E
+PIXEL OK 132 reopen
+PIXEL OK 142 quick unequip
+PIXEL OK 142 moved to bag
+PIXEL OK 152 quick re-equip
+PIXEL OK 175 drag split
+PIXEL OK 188 close cursor and crafting return
+PIXEL OK 234 vanilla shortcut
+PIXEL OK 270 creative gear
+PIXEL OK 289 creative shortcut
+PIXEL OK 318 mapped I open
+PIXEL OK 325 mapped I page 2
+PIXEL OK 332 mapped I close
+PIXEL OK 348 B vanilla
+PIXEL OK 30 save and rejoin
+PIXEL COMPLETE

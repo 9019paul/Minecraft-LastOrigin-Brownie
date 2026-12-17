@@ -1,0 +1,30 @@
+package dev.lastorigin.brownie;
+
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@Mod(T2Brownie.MOD_ID)
+public final class T2Brownie {
+    public static final String MOD_ID = "lao_t2_brownie";
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    static final DeferredItem<Item> TEST_CARD = ITEMS.registerSimpleItem("test_card");
+    static final DeferredItem<Item> BOUND_RIFLE = ITEMS.registerSimpleItem("bound_rifle", new Item.Properties().stacksTo(1));
+
+    public T2Brownie(IEventBus modBus) {
+        ITEMS.register(modBus);
+        BoundEquipment.register(modBus);
+        modBus.addListener(this::addCreativeItem);
+        modBus.addListener(BrownieShot::register);
+    }
+
+    private void addCreativeItem(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+            event.accept(TEST_CARD);
+        }
+    }
+}

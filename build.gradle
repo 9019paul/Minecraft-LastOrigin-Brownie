@@ -1,0 +1,30 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+group = 'dev.lastorigin.brownie'
+version = mod_version
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+    runs {
+        client {
+            client()
+            jvmArgument '-Xmx1536m'
+        }
+    }
+    mods {
+        lao_t2_brownie {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+tasks.named('processResources') {
+    def versions = [mod_version: project.version.toString(), neo_version: neo_version, minecraft_version: minecraft_version]
+    inputs.properties versions
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand versions
+    }
+}

@@ -1,0 +1,12 @@
+MOTION OK jump fall landing
+MOTION OK stationary kneel
+MOTION OK move crouched
+MOTION OK prone travel
+MOTION OK equipped crawl
+MOTION OK ate exactly one bread
+MOTION OK survived hit
+MOTION OK death
+MOTION OK respawn
+MOTION OK drank milk
+MOTION OK inventory
+MOTION COMPLETE

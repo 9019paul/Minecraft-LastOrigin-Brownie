@@ -70,6 +70,8 @@
 !/docs/R05-A/
 !/docs/R06/
 !/docs/R06-A/
+!/docs/R07/
+!/docs/R07-A/
 !/docs/BasicMotion/
 !/docs/BoundV2/
 /docs/*/*
@@ -82,6 +84,8 @@
 !/docs/R05-A/*.png
 !/docs/R06/*.png
 !/docs/R06-A/*.png
+!/docs/R07/*.png
+!/docs/R07-A/*.png
 !/docs/BoundV2/*.png
 !/docs/BasicMotion/frames/
 /docs/BasicMotion/frames/*

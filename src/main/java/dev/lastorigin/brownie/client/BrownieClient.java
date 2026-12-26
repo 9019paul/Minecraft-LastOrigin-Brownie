@@ -5,17 +5,21 @@ import com.mojang.math.Axis;
 import dev.lastorigin.brownie.BrownieShot;
 import dev.lastorigin.brownie.BoundEquipment;
 import dev.lastorigin.brownie.RifleAmmo;
+import dev.lastorigin.brownie.SleepingBag;
 import dev.lastorigin.brownie.T2Brownie;
 import java.io.IOException;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -282,7 +286,57 @@ public final class BrownieClient {
         return visible() && BrownieShot.available(owner);
     }
 
+    /**
+     * Lays the V2 model down with closed eyes. In a sleeping bag every player shows only a head,
+     * because the vanilla pose is made for the height and length of a bed.
+     */
+    private void renderAsleep(RenderPlayerEvent.Pre event) {
+        var player = event.getEntity();
+        var bed = player.getSleepingPos().orElse(null);
+        var toHead = player.getBedOrientation();
+        if (bed == null || toHead == null || toHead.getAxis().isVertical() || player.isInvisible()) return;
+        boolean bag = player.level().getBlockState(bed).getBlock() instanceof SleepingBag;
+        boolean brownie = player == owner && enabled && model != null;
+        if (!bag && !brownie) return;
+        float partial = event.getPartialTick(), scale = player.getScale();
+        var stack = event.getPoseStack();
+        stack.pushPose();
+        // From the feet, at the height of the spine. The entity itself settles at different heights on client and server.
+        var at = player.getPosition(partial);
+        double feet = (bag ? brownie ? 1.36 : 1.57 : 1.52) * scale;
+        stack.translate(bed.getX() + .5 - at.x - toHead.getStepX() * feet, bed.getY() + (bag ? .29 : .69) - at.y,
+            bed.getZ() + .5 - at.z - toHead.getStepZ() * feet);
+        stack.mulPose(Axis.YP.rotationDegrees(90 - toHead.toYRot()));
+        stack.mulPose(Axis.ZP.rotationDegrees(90));
+        stack.mulPose(Axis.YP.rotationDegrees(270));
+        if (brownie) {
+            stack.scale(scale * .053F, scale * .053F, scale * .053F);
+            // Half the waking pace, as slow breathing.
+            model.drawIdle(stack, event.getMultiBufferSource(), event.getPackedLight(), owner, (owner.tickCount + partial) / 40,
+                bag ? BrownieModel.Rest.BAG : BrownieModel.Rest.BED);
+        } else {
+            var skin = event.getRenderer().getTextureLocation((AbstractClientPlayer) player);
+            var vanilla = event.getRenderer().getModel();
+            var buffer = event.getMultiBufferSource().getBuffer(vanilla.renderType(skin));
+            float size = scale * .9375F;
+            stack.scale(-size, -size, size);
+            stack.translate(0, -1.501F, 0);
+            vanilla.head.resetPose();
+            vanilla.hat.resetPose();
+            vanilla.head.render(stack, buffer, event.getPackedLight(), OverlayTexture.NO_OVERLAY);
+            if (player.isModelPartShown(PlayerModelPart.HAT)) {
+                vanilla.hat.render(stack, buffer, event.getPackedLight(), OverlayTexture.NO_OVERLAY);
+            }
+        }
+        stack.popPose();
+        event.setCanceled(true);
+    }
+
     private void renderPlayer(RenderPlayerEvent.Pre event) {
+        if (event.getEntity().isSleeping()) {
+            renderAsleep(event);
+            return;
+        }
         if (event.getEntity() != owner || owner == null) return;
         boolean dying = enabled && model != null && owner.isDeadOrDying() && !owner.isSpectator()
             && !owner.isInvisible() && !owner.isRemoved();

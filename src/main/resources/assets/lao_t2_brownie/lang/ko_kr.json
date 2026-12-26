@@ -44,5 +44,7 @@
   "hud.lao_t2_brownie.reload": "%s 재장전",
   "hud.lao_t2_brownie.no_ammo": "탄약 없음",
   "item.lao_t2_brownie.ghillie_hood": "길리 후드",
-  "item.lao_t2_brownie.ghillie_cape": "길리 도롱이"
+  "item.lao_t2_brownie.ghillie_cape": "길리 도롱이",
+  "block.lao_t2_brownie.sleeping_bag": "군용 침낭",
+  "message.lao_t2_brownie.spawn_lost": "침낭이 사라져 부활 지점이 해제되었습니다"
 }

@@ -1,0 +1,18 @@
+GAMETEST 30 passed (gradlew runGameTestServer), 9 of them for the sleeping bag
+GAMETEST needs two free blocks, all four directions, one item used
+GAMETEST breaking either half drops one bag, none in creative mode
+GAMETEST sleeping registers the head block, both halves switch to the filled look and back
+GAMETEST picking up clears the point, the same spot does not count until the next sleep
+GAMETEST losing the bag wakes the sleeper
+GAMETEST kept: a bed elsewhere, the same spot in another dimension, a point set by command
+GAMETEST refused: monster nearby, block above, too far away
+GAMETEST no bounce, 3 wool of any color and 3 leather used up
+CLIENT OK crafted at a table, placed by right click
+CLIENT OK by day a click only registers, at night the bag skips to morning (time 3)
+CLIENT OK died 40 blocks away, respawned beside the bag
+CLIENT OK picked up by hand, one bag back, message shown, next respawn at the world spawn
+CLIENT OK placed on the same spot without sleeping, respawned at the world spawn
+CLIENT OK slept again, left at night, saved and loaded the world, respawned beside the bag
+CLIENT OK nether: explodes, the overworld point stays
+CLIENT OK looks: four directions, ghillie worn, plain player with B off, ordinary bed
+CLIENT COMPLETE

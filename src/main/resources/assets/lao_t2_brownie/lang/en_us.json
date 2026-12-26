@@ -44,5 +44,7 @@
   "hud.lao_t2_brownie.reload": "%s to reload",
   "hud.lao_t2_brownie.no_ammo": "No ammo",
   "item.lao_t2_brownie.ghillie_hood": "Ghillie Hood",
-  "item.lao_t2_brownie.ghillie_cape": "Ghillie Cape"
+  "item.lao_t2_brownie.ghillie_cape": "Ghillie Cape",
+  "block.lao_t2_brownie.sleeping_bag": "Military Sleeping Bag",
+  "message.lao_t2_brownie.spawn_lost": "Your sleeping bag is gone, so your respawn point was cleared"
 }

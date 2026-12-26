@@ -38,6 +38,8 @@ final class BrownieModel {
     private static final ResourceLocation GHILLIE = asset("textures/entity/ghillie.png");
     private final Map<String, Bone> bones = new HashMap<>();
     private final Map<String, Clip> clips = new HashMap<>();
+    // The face texture has holes where the eyes are. Asleep, a patch of its own skin fills them behind the lowered lids.
+    private final List<Face> skin = new ArrayList<>();
     // Cross-fade between clips of the player in the world. The inventory preview does not take part.
     private String playing;
     private float changed, drawn, fadeTicks;
@@ -70,6 +72,9 @@ final class BrownieModel {
                 }
             }
         }
+        bake(JsonParser.parseString("""
+            {"origin": [-3.1, 25.9, -3.77], "size": [6.2, 1.7, 0], "uv": {"north": {"uv": [36.2, 128], "uv_size": [3.6, 6]}}}
+            """).getAsJsonObject(), width, height, skin);
         clothe(resources, "geo/ghillie_hood.geo.json", EquipmentSlot.HEAD);
         clothe(resources, "geo/ghillie_cape.geo.json", EquipmentSlot.CHEST);
         loadClips(resources, "animations/brownie.animation.json");
@@ -149,6 +154,16 @@ final class BrownieModel {
             }
             Key a = keys.get(first), b = keys.get(last);
             return a.value.lerp(b.value, (time - a.time) / (b.time - a.time), new Vector3f());
+        }
+    }
+
+    /** Lying on a bed, or tucked into a sleeping bag with only the face out. */
+    enum Rest {
+        AWAKE, BED, BAG;
+
+        boolean hides(String bone) {
+            return this != AWAKE && bone.startsWith("eye_") || this == BAG && (bone.equals("goggles") || bone.equals("waist")
+                || bone.startsWith("leg_") || bone.startsWith("arm_bot_"));
         }
     }
 
@@ -232,6 +247,7 @@ final class BrownieModel {
                 if (!frame.preview) forget();
                 return;
             }
+            if (frame.rest.hides(name)) return;
             stack.pushPose();
             boolean lowering = frame.transition != null && frame.transition.tracks.containsKey(name);
             Motion motion = (lowering ? frame.transition : frame.clip).tracks.get(name);
@@ -265,6 +281,8 @@ final class BrownieModel {
             if (hands != null) {
                 rotation.add(hands.rotation.sample(frame.reloadTime).mul(frame.reloadWeight, new Vector3f()));
             }
+            boolean asleep = frame.rest != Rest.AWAKE;
+            if (asleep && name.equals("eyelid")) offset.y -= 1.15F;
             Quaternionf angle = orientation(rotation);
             if (!frame.preview) {
                 frame.look(name, angle, stack);
@@ -279,12 +297,13 @@ final class BrownieModel {
             }
             stack.translate(offset.x,offset.y,offset.z);
             stack.rotateAround(angle, pivot.x, pivot.y, pivot.z);
-            if (!faces.isEmpty()) {
+            List<Face> shown = asleep && name.equals("eyes") ? frame.skin : faces;
+            if (!shown.isEmpty()) {
                 var buffer = frame.buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
-                for (Face face : faces) face.draw(stack.last(), buffer, frame.light);
+                for (Face face : shown) face.draw(stack.last(), buffer, frame.light);
             }
             clothes.forEach((slot, pieces) -> {
-                if (!Ghillie.worn(frame.player, slot)) return;
+                if (frame.rest == Rest.BAG || !Ghillie.worn(frame.player, slot)) return;
                 var buffer = frame.buffers.getBuffer(RenderType.entityCutoutNoCull(GHILLIE));
                 for (Face face : pieces) face.draw(stack.last(), buffer, frame.light);
             });
@@ -303,7 +322,7 @@ final class BrownieModel {
                          boolean armed, float swim, float phase, float tread, float swing, boolean preview,
                          HumanoidModel<?> vanilla, float knee, Clip transition, BrownieMotion.Pose pose, boolean prone,
                          Clip lower, float lowerTime, Clip reload, float reloadTime, float reloadWeight,
-                         Look look, float fade, Quaternionf torso) {
+                         Look look, float fade, Quaternionf torso, Rest rest, List<Face> skin) {
         // Turns a child of the torso about an axis of the model rather than of the leaning torso.
         private Quaternionf fromModel(Quaternionf turn) {
             return new Quaternionf(torso).conjugate().mul(turn).mul(torso);
@@ -443,15 +462,18 @@ final class BrownieModel {
             prone, prone ? clips.get("rifle.idle") : legs == null ? null : clips.get(legs),
             legs == null ? 0 : Mth.positiveModulo(legSeconds, clips.get(legs).length),
             hands, hands == null ? 0 : reload * hands.length, reloadWeight,
-            look, faded * faded * (3 - 2 * faded), new Quaternionf()));
+            look, faded * faded * (3 - 2 * faded), new Quaternionf(), Rest.AWAKE, skin));
     }
 
     // Sample the unarmed clip without borrowing the player's hands, swing or swimming state.
     void drawIdle(PoseStack stack, MultiBufferSource buffers, LocalPlayer player, float seconds) {
+        drawIdle(stack, buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, player, seconds, Rest.AWAKE);
+    }
+
+    void drawIdle(PoseStack stack, MultiBufferSource buffers, int light, LocalPlayer player, float seconds, Rest rest) {
         Clip idle = clips.get("idle");
-        bones.get("root").draw(stack, new Frame(buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-            player, idle, seconds % idle.length, false, 0, 0, 0, 0, true, null, 0, null, null, false, null, 0,
-            null, 0, 0, null, 1, null));
+        bones.get("root").draw(stack, new Frame(buffers, light, player, idle, seconds % idle.length, false, 0, 0, 0, 0,
+            true, null, 0, null, null, false, null, 0, null, 0, 0, null, 1, null, rest, skin));
     }
 
     void drawEquipment(PoseStack stack, MultiBufferSource buffers, int light) {

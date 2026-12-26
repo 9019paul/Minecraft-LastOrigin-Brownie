@@ -36,6 +36,7 @@
 !/src/**/resources/**/*.mcmeta
 !/src/**/resources/**/*.ogg
 !/src/**/resources/**/META-INF/neoforge.mods.toml
+!/src/gametest/resources/**/*.nbt
 
 # 브라우니 편집본, 비교 렌더, 변환 및 검사 도구
 !/models/
@@ -63,12 +64,14 @@
 !/docs/BROWNIE_SHOOTING_ANIMATIONS.md
 !/docs/R03/
 !/docs/R03-A/
+!/docs/R04/
 !/docs/BasicMotion/
 !/docs/BoundV2/
 /docs/*/*
 !/docs/*/checks.txt
 !/docs/*/index.html
 !/docs/R03/*.png
+!/docs/R04/*.png
 !/docs/BoundV2/*.png
 !/docs/BasicMotion/frames/
 /docs/BasicMotion/frames/*

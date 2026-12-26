@@ -25,7 +25,8 @@ public final class BoundEquipment {
         DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, T2Brownie.MOD_ID);
     private static final Supplier<AttachmentType<ItemStack>> OWNED = DATA.register("bound_rifle", () ->
         AttachmentType.builder(() -> new ItemStack(T2Brownie.BOUND_RIFLE.get()))
-            .serialize(ItemStack.CODEC).copyOnDeath().build());
+            .serialize(ItemStack.CODEC).copyOnDeath()
+            .sync((holder, to) -> holder == to, ItemStack.STREAM_CODEC).build());
     // A selection is temporary. Remembering the current slot only lets us cancel on a hotbar change.
     private static final Supplier<AttachmentType<Integer>> SELECTED = DATA.register("selection", () ->
         AttachmentType.builder(() -> -1).build());
@@ -35,10 +36,28 @@ public final class BoundEquipment {
         bus.addListener(BoundEquipment::packets);
         NeoForge.EVENT_BUS.addListener(BoundEquipment::login);
         NeoForge.EVENT_BUS.addListener(BoundEquipment::tick);
+        NeoForge.EVENT_BUS.addListener(BoundEquipment::changedDimension);
     }
 
     private static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) player.getData(OWNED);
+    }
+
+    // The client rebuilds its player here and forgets the selection. Stow on the server too.
+    private static void changedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            player.setData(SELECTED, -1);
+            RifleAmmo.cancel(player);
+        }
+    }
+
+    static ItemStack owned(Player player) {
+        return player.getData(OWNED);
+    }
+
+    /** Saves a changed stack and sends it to its owner. */
+    static void store(ServerPlayer player, ItemStack stack) {
+        player.setData(OWNED, stack);
     }
 
     private static void tick(PlayerTickEvent.Post event) {
@@ -74,13 +93,19 @@ public final class BoundEquipment {
     }
 
     private static void receive(Selection request, IPayloadContext context) {
-        Player player = context.player();
-        int slot = request.slot();
-        if (player instanceof ServerPlayer server) {
-            if (slot != server.getInventory().selected || !server.isAlive() || server.isSpectator()
-                    || !server.getData(OWNED).is(T2Brownie.BOUND_RIFLE.get())) slot = -1;
-            context.reply(new Selection(slot));
+        if (context.player() instanceof ServerPlayer player) {
+            context.reply(new Selection(select(player, request.slot())));
+        } else {
+            context.player().setData(SELECTED, request.slot());
         }
+    }
+
+    /** Draws the rifle for the current hotbar slot. Anything else stows it. Returns the accepted slot or -1. */
+    static int select(ServerPlayer player, int slot) {
+        if (slot != player.getInventory().selected || !player.isAlive() || player.isSpectator()
+                || !player.getData(OWNED).is(T2Brownie.BOUND_RIFLE.get())) slot = -1;
+        RifleAmmo.cancel(player);
         player.setData(SELECTED, slot);
+        return slot;
     }
 }

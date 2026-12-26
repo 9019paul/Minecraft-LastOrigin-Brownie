@@ -44,4 +44,11 @@ for t,offset in transition['root']['position'].items():
             for name,track in transition.items():
                 for channel,data in track.items():
                     assert clip['bones'][name][channel]==data['1.0']
+reload = read(assets/'animations/brownie_reload.animation.json')['animations']
+assert set(reload)=={'animation.brownie.rifle.reload','animation.brownie.rifle.reload.prone'}
+for clip in reload.values():
+    assert set(clip['bones']) <= {b['name'] for b in after}
+    for track in clip['bones'].values():
+        keys = track['rotation']
+        assert keys['0.0']==keys[str(float(clip['animation_length']))]==[0,0,0]
 print('V2 geometry, UV, tracks, 33 ground-contact samples and 3 matching lower body poses OK')

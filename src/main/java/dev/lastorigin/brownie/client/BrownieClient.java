@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import dev.lastorigin.brownie.BrownieShot;
 import dev.lastorigin.brownie.BoundEquipment;
+import dev.lastorigin.brownie.RifleAmmo;
 import dev.lastorigin.brownie.T2Brownie;
 import java.io.IOException;
 import net.minecraft.client.KeyMapping;
@@ -35,7 +36,10 @@ public final class BrownieClient {
     private final KeyMapping proneKey = new KeyMapping("key.lao_t2_brownie.prone", GLFW.GLFW_KEY_Z, CATEGORY);
     private final KeyMapping toggle = new KeyMapping("key.lao_t2_brownie.toggle", GLFW.GLFW_KEY_B, CATEGORY);
     private final KeyMapping equipment = new KeyMapping("key.lao_t2_brownie.equipment", GLFW.GLFW_KEY_V, CATEGORY);
+    private final KeyMapping reloadKey = new KeyMapping("key.lao_t2_brownie.reload", GLFW.GLFW_KEY_R, CATEGORY);
     private float knee, kneeOld;
+    private float reload, reloadOld, reloadWeight, reloadWeightOld;
+    private boolean emptyReported;
     private int requested = -1;
     private BrownieModel model;
     private BrownieMotion motion = new BrownieMotion();
@@ -105,6 +109,7 @@ public final class BrownieClient {
         event.register(proneKey);
         event.register(toggle);
         event.register(equipment);
+        event.register(reloadKey);
     }
 
     private void resources(RegisterClientReloadListenersEvent event) {
@@ -157,6 +162,8 @@ public final class BrownieClient {
             motion = new BrownieMotion();
             requested = -1;
             knee = kneeOld = 0;
+            reload = reloadOld = reloadWeight = reloadWeightOld = 0;
+            emptyReported = false;
             prone = false;
             activeShot = null;
             nextShot = 0;
@@ -169,9 +176,18 @@ public final class BrownieClient {
             motion.tick(owner, prone);
             boolean low = owner.isCrouching() && !prone && !owner.isVisuallySwimming() && owner.onGround();
             knee = Mth.approach(knee, low ? 1 : 0, .25F);
+            reloadOld = reload;
+            reloadWeightOld = reloadWeight;
+            boolean reloading = equipped() && RifleAmmo.reloading(owner);
+            if (!reloading) reloadWeight = Mth.approach(reloadWeight, 0, .34F);
+            else {
+                if (reloadWeight < 1) reload = reloadOld = 0;
+                reloadWeight = reloadWeightOld = 1;
+                reload = Math.min(1, reload + 1F / RifleAmmo.RELOAD_TICKS);
+            }
         }
         if (owner == null || game.screen != null || game.getOverlay() != null || game.isPaused() || !game.isWindowActive()) {
-            while (toggle.consumeClick() | proneKey.consumeClick() | equipment.consumeClick()) {
+            while (toggle.consumeClick() | proneKey.consumeClick() | equipment.consumeClick() | reloadKey.consumeClick()) {
                 // Ignore input queued while a menu or another window had focus.
             }
             return;
@@ -190,8 +206,9 @@ public final class BrownieClient {
                 continue;
             }
             select(requested >= 0 || BoundEquipment.selected(owner) ? -1 : owner.getInventory().selected);
-            owner.displayClientMessage(Component.translatable("message.lao_t2_brownie."
-                + (requested >= 0 ? "draw" : "stow")), true);
+            owner.displayClientMessage(requested >= 0
+                ? Component.translatable("message.lao_t2_brownie.draw", RifleAmmo.loaded(owner), RifleAmmo.CAPACITY)
+                : Component.translatable("message.lao_t2_brownie.stow"), true);
         }
         while (proneKey.consumeClick()) {
             if (!visible() || !BrownieMotion.onLand(owner)) continue;
@@ -199,13 +216,24 @@ public final class BrownieClient {
             activeShot = null;
             announce();
         }
-        if (!equipped()) {
+        while (reloadKey.consumeClick()) {
+            if (equipped()) PacketDistributor.sendToServer(new RifleAmmo.Reload());
+        }
+        if (!equipped() || RifleAmmo.reloading(owner)) {
             activeShot = null;
             return;
         }
         int now = owner.tickCount;
         if (now < nextShot) return;
         if (!clicked && !game.options.keyAttack.isDown()) {
+            activeShot = null;
+            emptyReported = false;
+            return;
+        }
+        if (RifleAmmo.loaded(owner) == 0 && !owner.hasInfiniteMaterials()) {
+            // The server answers an empty shot with the click and the hint. Ask once per press.
+            if (!emptyReported) PacketDistributor.sendToServer(new BrownieShot(false));
+            emptyReported = true;
             activeShot = null;
             return;
         }
@@ -214,6 +242,7 @@ public final class BrownieClient {
         // The running loop contains two shots, one on each alternating step.
         step = selected == Mode.RUNNING && activeShot == Mode.RUNNING ? 1 - step : 0;
         activeShot = selected;
+        emptyReported = false;
         started = now;
         BrownieShot shot = new BrownieShot(selected == Mode.RUNNING);
         nextShot = now + shot.interval(owner);
@@ -286,7 +315,8 @@ public final class BrownieClient {
                 owner.tickCount+partial, Mth.wrapDegrees(owner.getViewYRot(partial)-yaw), owner.getViewXRot(partial));
         }
         model.draw(stack, event.getMultiBufferSource(), event.getPackedLight(), owner,
-            armed ? "rifle." + clip : clip, ticks / 20F, partial, armed, swim, vanilla, kneeling ? blend : 0, motion.sample(owner, partial, kneeling ? blend : 0, armed, swim));
+            armed ? "rifle." + clip : clip, ticks / 20F, partial, armed, swim, vanilla, kneeling ? blend : 0, motion.sample(owner, partial, kneeling ? blend : 0, armed, swim),
+            Mth.lerp(partial, reloadOld, reload), armed ? Mth.lerp(partial, reloadWeightOld, reloadWeight) : 0);
         stack.popPose();
         event.setCanceled(true);
     }
@@ -327,9 +357,16 @@ public final class BrownieClient {
         var stack = event.getPoseStack();
         float elapsed = owner.tickCount - started + event.getPartialTick();
         float kick = activeShot == null ? 0 : Math.max(0, 1 - elapsed / 4);
-        stack.translate(.30, -.38 + .025 * kick, -.55 + .07 * kick);
-        stack.mulPose(Axis.YP.rotationDegrees(9));
-        stack.mulPose(Axis.XP.rotationDegrees(3 + kick * 5));
+        // Raise the muzzle and roll the underside into view, with a short knock as the magazine seats.
+        float at = Mth.lerp(event.getPartialTick(), reloadOld, reload);
+        float dip = Mth.lerp(event.getPartialTick(), reloadWeightOld, reloadWeight)
+            * Mth.clamp(Math.min(at, 1 - at) * 6, 0, 1);
+        dip *= dip * (3 - 2 * dip);
+        float knock = dip * Math.max(0, 1 - Math.abs(at - .74F) * 22);
+        stack.translate(.30 - .04 * dip, -.38 + .025 * kick - .05 * dip + .035 * knock, -.55 + .07 * kick - .08 * dip);
+        stack.mulPose(Axis.YP.rotationDegrees(9 + 16 * dip));
+        stack.mulPose(Axis.XP.rotationDegrees(3 + kick * 5 + 24 * dip + 4 * knock));
+        stack.mulPose(Axis.ZP.rotationDegrees(-38 * dip));
         stack.scale(.052F, .052F, .052F);
         model.drawEquipment(stack, event.getMultiBufferSource(), event.getPackedLight());
     }

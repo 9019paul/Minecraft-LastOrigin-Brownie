@@ -6,17 +6,33 @@ group = 'dev.lastorigin.brownie'
 version = mod_version
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+// In-game checks for the gameTestServer run. The mod JAR is built from main only.
+sourceSets {
+    gametest
+}
+
+dependencies {
+    gametestImplementation sourceSets.main.output
+}
+
 neoForge {
     version = project.neo_version
+    addModdingDependenciesTo sourceSets.gametest
     runs {
         client {
             client()
             jvmArgument '-Xmx1536m'
         }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = layout.buildDirectory.dir('gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'lao_t2_brownie'
+        }
     }
     mods {
         lao_t2_brownie {
             sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
         }
     }
 }

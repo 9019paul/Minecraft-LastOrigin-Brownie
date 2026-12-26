@@ -29,7 +29,16 @@
   "ui.lao_t2_brownie.rotate": "Drag to turn",
   "item.lao_t2_brownie.bound_rifle": "Brownie’s Rifle",
   "key.lao_t2_brownie.equipment": "Toggle bound equipment",
-  "message.lao_t2_brownie.draw": "Brownie · Bound equipment",
+  "message.lao_t2_brownie.draw": "Brownie · Bound equipment · loaded %s/%s",
   "message.lao_t2_brownie.stow": "Brownie · Normal tools",
-  "message.lao_t2_brownie.card": "Select a slot without the test card"
+  "message.lao_t2_brownie.card": "Select a slot without the test card",
+  "item.lao_t2_brownie.rifle_ammo": "Brownie Rifle Ammo",
+  "key.lao_t2_brownie.reload": "Reload Rifle",
+  "message.lao_t2_brownie.reloading": "Reloading...",
+  "message.lao_t2_brownie.loaded": "Reloaded · %s/%s loaded · %s in reserve",
+  "message.lao_t2_brownie.full": "The magazine is full",
+  "message.lao_t2_brownie.empty": "Magazine empty · press %s to reload",
+  "message.lao_t2_brownie.no_ammo": "No reserve ammo",
+  "death.attack.lao_t2_brownie.rifle": "%1$s was shot by %2$s",
+  "death.attack.lao_t2_brownie.rifle.item": "%1$s was shot by %2$s"
 }

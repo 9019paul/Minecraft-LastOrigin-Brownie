@@ -14,10 +14,12 @@ public final class T2Brownie {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
     static final DeferredItem<Item> TEST_CARD = ITEMS.registerSimpleItem("test_card");
     static final DeferredItem<Item> BOUND_RIFLE = ITEMS.registerSimpleItem("bound_rifle", new Item.Properties().stacksTo(1));
+    static final DeferredItem<Item> RIFLE_AMMO = ITEMS.registerSimpleItem("rifle_ammo");
 
     public T2Brownie(IEventBus modBus) {
         ITEMS.register(modBus);
         BoundEquipment.register(modBus);
+        RifleAmmo.register(modBus);
         modBus.addListener(this::addCreativeItem);
         modBus.addListener(BrownieShot::register);
     }
@@ -25,6 +27,8 @@ public final class T2Brownie {
     private void addCreativeItem(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             event.accept(TEST_CARD);
+        } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+            event.accept(RIFLE_AMMO);
         }
     }
 }

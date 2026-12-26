@@ -66,6 +66,7 @@ final class BrownieModel {
         loadClips(resources, "animations/brownie.animation.json");
         loadClips(resources, "animations/brownie_unarmed.animation.json");
         loadClips(resources, "animations/brownie_kneel.animation.json");
+        loadClips(resources, "animations/brownie_reload.animation.json");
     }
 
     private void loadClips(ResourceManager resources, String path) throws IOException {
@@ -217,6 +218,10 @@ final class BrownieModel {
             }
             if (!frame.armed && !frame.preview) frame.animate(name, rotation);
             if (!frame.preview) frame.pose.apply(name, rotation, offset);
+            Motion hands = frame.reload == null ? null : frame.reload.tracks.get(name);
+            if (hands != null) {
+                rotation.add(hands.rotation.sample(frame.reloadTime).mul(frame.reloadWeight, new Vector3f()));
+            }
             stack.translate(offset.x,offset.y,offset.z);
             stack.rotateAround(orientation(rotation), pivot.x, pivot.y, pivot.z);
             if (!faces.isEmpty()) {
@@ -233,7 +238,8 @@ final class BrownieModel {
 
     private record Frame(MultiBufferSource buffers, int light, LocalPlayer player, Clip clip, float time,
                          boolean armed, float swim, float phase, float tread, float swing, boolean preview,
-                         HumanoidModel<?> vanilla, float knee, Clip transition, BrownieMotion.Pose pose, Clip lowerFromIdle) {
+                         HumanoidModel<?> vanilla, float knee, Clip transition, BrownieMotion.Pose pose, Clip lowerFromIdle,
+                         Clip reload, float reloadTime, float reloadWeight) {
         void animate(String name, Vector3f angles) {
             boolean left = name.endsWith("_left");
             int side = left ? -1 : 1;
@@ -311,22 +317,25 @@ final class BrownieModel {
 
     void draw(PoseStack stack, MultiBufferSource buffers, int light, LocalPlayer player,
               String name, float seconds, float partial, boolean armed, float swim,
-              HumanoidModel<?> vanilla, float knee, BrownieMotion.Pose pose) {
+              HumanoidModel<?> vanilla, float knee, BrownieMotion.Pose pose, float reload, float reloadWeight) {
         Clip clip = clips.get(name);
         float phase = (player.tickCount + partial) * .28F;
         float tread = player.isInWater() && !player.onGround() ? 1 - swim : 0;
         float swing = player.getAttackAnim(partial);
+        boolean prone = name.equals("rifle.fire.prone");
+        // Rotation offsets on top of the current armed pose. Lying down needs its own set.
+        Clip hands = reloadWeight > 0 ? clips.get(prone ? "rifle.reload.prone" : "rifle.reload") : null;
         bones.get("root").draw(stack, new Frame(buffers, light, player, clip, seconds % clip.length,
             armed, swim, phase, tread, swing, false, vanilla, knee,
             knee > 0 && knee < 1 ? clips.get("knee_transition") : null, pose,
-            name.equals("rifle.fire.prone") ? clips.get("rifle.idle") : null));
+            prone ? clips.get("rifle.idle") : null, hands, hands == null ? 0 : reload * hands.length, reloadWeight));
     }
 
     // Sample the unarmed clip without borrowing the player's hands, swing or swimming state.
     void drawIdle(PoseStack stack, MultiBufferSource buffers, LocalPlayer player, float seconds) {
         Clip idle = clips.get("idle");
         bones.get("root").draw(stack, new Frame(buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-            player, idle, seconds % idle.length, false, 0, 0, 0, 0, true, null, 0, null, null, null));
+            player, idle, seconds % idle.length, false, 0, 0, 0, 0, true, null, 0, null, null, null, null, 0, 0));
     }
 
     void drawEquipment(PoseStack stack, MultiBufferSource buffers, int light) {

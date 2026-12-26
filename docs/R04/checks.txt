@@ -1,0 +1,18 @@
+GAMETEST 14 passed (gradlew runGameTestServer)
+CLIENT OK fresh rifle 30 loaded
+CLIENT OK V draws
+CLIENT OK held fire empties the magazine, 30 shots took 88.2 health
+CLIENT OK 29 intervals took 232 ticks, ideal 232 (240 before the drift fix)
+CLIENT OK empty hint shows the bound key
+CLIENT OK reload 0/75 to 30/45
+CLIENT OK reload while standing, sprinting, kneeling, prone
+CLIENT OK hotbar change cancels
+CLIENT OK V cancels
+CLIENT OK right click stows and cancels
+CLIENT OK reload finishes behind the inventory
+CLIENT OK rejoin keeps the count and drops the reload
+CLIENT OK respawn keeps the count
+CLIENT OK portal stows and cancels, both sides agree
+CLIENT OK Q F hidden tool protected
+CLIENT OK pickaxe mines, bread eaten, B toggle, test card
+CLIENT COMPLETE

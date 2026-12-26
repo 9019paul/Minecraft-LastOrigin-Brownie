@@ -1,6 +1,7 @@
-"""R06-A design study: hood and dorongi (straw rain cape) ghillie for the V2 model.
+"""Build the ghillie hood and dorongi (straw rain cape) for the V2 model. Needs Pillow.
 
-Writes the leaf atlas (128x128, two pixels per model unit) and the cubes per bone.
+python build.py          writes the geometry, leaf atlas, item icons and the plain player armor layer
+python build.py --check  compares them with the files in the mod instead
 """
 import json,random,sys
 from pathlib import Path
@@ -70,10 +71,10 @@ class Suit:
         q=dict(uv=[x,y],uv_size=[pw,ph]);m=dict(uv=[x+pw,y],uv_size=[-pw,ph])
         if side in('north','south'):
             t=tilt if side=='north' else -tilt
-            s.add(piece,bone,[a,top-drop,at],[w,drop,0],dict(north=q,south=m),[t,0,0],[(a+b)/2,top,at])
+            s.add(piece,bone,[a,top-drop,at],[w,drop,0],dict(north=q) if side=='north' else dict(south=m),[t,0,0],[(a+b)/2,top,at])
         else:
             t=tilt if side=='west' else -tilt      # west is +x in this format's face names
-            s.add(piece,bone,[at,top-drop,a],[0,drop,w],dict(east=q,west=m),[0,0,t],[at,top,(a+b)/2])
+            s.add(piece,bone,[at,top-drop,a],[0,drop,w],dict(east=q) if side=='east' else dict(west=m),[0,0,t],[at,top,(a+b)/2])
     def tufts(s,piece,bone,side,a,b,at,top,drop,tones,tilt=12,width=2.4,wild=7):
         """The fringe split into clumps with their own length and angle."""
         n=max(1,round((b-a)/width));w=(b-a)/n
@@ -87,8 +88,8 @@ class Suit:
             if k=='e': s.tufts(piece,bone,'west',lo[2]-.1,hi[2]+.1,hi[0]+out,top,drop,tones,tilt,width,wild)
             if k=='w': s.tufts(piece,bone,'east',lo[2]-.1,hi[2]+.1,lo[0]-out,top,drop,tones,tilt,width,wild)
     def sprig(s,piece,bone,p,size,k,yaw=0,lean=0):
-        x=(k%8)*8;q=dict(uv=[x,112],uv_size=[8,8]);m=dict(uv=[x+8,112],uv_size=[-8,8])
-        for a in(yaw,yaw+90): s.add(piece,bone,[p[0]-size/2,p[1],p[2]],[size,size,0],dict(north=q,south=m),[lean,a,0],p)
+        x=(k%8)*8;q=dict(uv=[x,112],uv_size=[8,8])
+        for a in(yaw,yaw+90): s.add(piece,bone,[p[0]-size/2,p[1],p[2]],[size,size,0],dict(north=q),[lean,a,0],p)
     def geo(s): return [dict(piece=p,bone=b,cubes=c) for (p,b),c in s.c.items()]
 def mir(lo,hi): return [-hi[0],lo[1],lo[2]],[-lo[0],hi[1],hi[2]]
 L=('left',1),('right',-1)
@@ -125,10 +126,69 @@ def dorongi(g,long=0):
     g.shell('chest','torso',[-.9,19.2,-4.15],[-.3,22.0,-3.85],'band');g.shell('chest','torso',[.1,19.9,-4.15],[.6,22.0,-3.85],'band')
     for p,k in(((-4.6,30.6,2.6),2),((4.4,31.4,1.4),0),((1.8,32.6,3.4),3)): g.sprig('head','head',p,3.4,k,g.r.uniform(0,60),g.r.uniform(-16,16))
     for p,k,s in(((5.6,22.6,1.6),0,1),((-5.4,22.6,2.2),2,-1),((2.6,23.6,4.4),3,1)): g.sprig('chest','torso',p,3.4,k,g.r.uniform(0,60),-14*s)
+
+def geometry(name,parts):
+    """Bedrock geometry with the bones of brownie.geo.json, so it opens in Blockbench next to the body."""
+    body={b['name']:b for b in json.loads((ASSETS/'geo/brownie.geo.json').read_bytes())['minecraft:geometry'][0]['bones']}
+    need=[]
+    def want(n):
+        if n in need: return
+        if body[n].get('parent'): want(body[n]['parent'])
+        need.append(n)
+    for n in parts: want(n)
+    bones=[]
+    for n in need:
+        b=dict(name=n,pivot=body[n]['pivot'])
+        if body[n].get('parent'): b['parent']=body[n]['parent']
+        if n in parts: b['cubes']=parts[n]
+        bones.append(b)
+    return {'format_version':'1.12.0','minecraft:geometry':[{'description':{'identifier':'geometry.brownie_'+name,
+        'texture_width':128,'texture_height':128,'visible_bounds_width':3,'visible_bounds_height':4.5,'visible_bounds_offset':[0,.75,0]},'bones':bones}]}
+
+ICON={'k':'#1d2814','d':'#324520','m':'#4a632c','g':'#628038','l':'#7f9f49','h':'#9dbb5c','s':'#90803f','t':'#b3a25a','b':'#5a4d2a','r':'#c4b06a'}
+HOOD=["................",".....khhlk......","...khlgglhlk....","..khlgmgsglhk...","..klgmdmtmglk...",".khgmkkkkmglhk..",".klgdk..kdmglk..",".kgsk....kdmgk..",
+      ".kltk....kdtlk..",".kgmk....kdsgk..",".klgdk..kdmglk..",".kgtgk..kgltgk..",".klsmlkkglmsgk..",".kg.gsglm.gl.k..","..k.kl.gk.kg....","......k...k....."]
+CAPE=["......kkkk......","....kkrbbrkk....","..kklgkrrkglkk..",".khlgmkbbkmglhk.",".klgsmkbbkmtglk.","khgmtdk..kdmsghk","klgmsdk..kdmtglk","kgtgmdk..kdgmgtk",
+      "klsgmdk..kdgmlsk","kgsmgdk..kdgsgmk","klgmltk..ktlgmlk","khgtgsk..ksgtghk","kgmsglk..klgsmgk","klgsmgk..kgmsglk","kg.tg.k..k.gt.gk",".k.k.k....k.k.k."]
+def icon(rows):
+    im=Image.new('RGBA',(16,16),(0,0,0,0))
+    for y,row in enumerate(rows):
+        assert len(row)==16,(y,len(row))
+        for x,c in enumerate(row):
+            if c!='.': im.putpixel((x,y),H(ICON[c]))
+    return im
+
+def plain_layer():
+    """64x32 layer for the ordinary player model, shown with the Brownie mode off."""
+    im=Image.new('RGBA',(64,32),(0,0,0,0));r=random.Random(5)
+    def fill(x,y,w,h,full):
+        src=A.crop((0,21,64,42)).crop((r.randrange(64-w),0,64,21))
+        for i in range(w):
+            for j in range(min(h,h if full else h-r.choice([0,0,1,2]))):
+                c=src.getpixel((i,j%21));im.putpixel((x+i,y+j),c if c[3] else H('#324520'))
+    fill(8,0,8,8,True)
+    for x in(0,16,24): fill(x,8,8,8,True)
+    for x in(8,15): fill(x,8,1,8,True)                     # edges of the face opening
+    fill(20,16,8,4,True);fill(32,20,8,12,False)            # shoulders and back
+    for x in(16,28): fill(x,20,4,11,False)
+    for x in(20,25): fill(x,20,3,10,False)                 # open front
+    fill(44,16,4,4,True)
+    for x in(40,44,48,52): fill(x,20,4,7,False)
+    return im
+
 if __name__=='__main__':
-    # Usage: python dorongi.py OUTPUT_FOLDER. Needs Pillow. Bones match brownie.geo.json.
-    out=Path(sys.argv[1]);out.mkdir(parents=True,exist_ok=True)
+    ASSETS=Path(__file__).resolve().parents[3]/'src/main/resources/assets/lao_t2_brownie'
+    check='--check' in sys.argv
     suit=Suit(11);dorongi(suit)
-    (out/'dorongi.json').write_text(json.dumps(suit.geo()))
-    A.save(out/'dorongi.png')
-    print(sum(len(x['cubes']) for x in suit.geo()),'pieces')
+    parts={'head':{},'chest':{}}
+    for (piece,bone),cubes in suit.c.items(): parts[piece][bone]=cubes
+    for piece,name in(('head','ghillie_hood'),('chest','ghillie_cape')):
+        path=ASSETS/f'geo/{name}.geo.json';raw=json.dumps(geometry(name,parts[piece]),separators=(',',':')).encode()
+        if check: assert path.read_bytes()==raw,path
+        else: path.write_bytes(raw)
+        print(name,sum(map(len,parts[piece].values())),'pieces')
+    for name,im in(('entity/ghillie',A),('item/ghillie_hood',icon(HOOD)),('item/ghillie_cape',icon(CAPE)),('models/armor/ghillie_layer_1',plain_layer())):
+        path=ASSETS/f'textures/{name}.png'
+        if check: assert Image.open(path).convert('RGBA').tobytes()==im.tobytes(),path
+        else: path.parent.mkdir(parents=True,exist_ok=True);im.save(path)
+    print('checked' if check else 'written')

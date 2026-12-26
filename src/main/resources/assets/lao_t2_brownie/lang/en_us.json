@@ -42,5 +42,7 @@
   "hud.lao_t2_brownie.reserve": "Reserve",
   "hud.lao_t2_brownie.reloading": "Reloading",
   "hud.lao_t2_brownie.reload": "%s to reload",
-  "hud.lao_t2_brownie.no_ammo": "No ammo"
+  "hud.lao_t2_brownie.no_ammo": "No ammo",
+  "item.lao_t2_brownie.ghillie_hood": "Ghillie Hood",
+  "item.lao_t2_brownie.ghillie_cape": "Ghillie Cape"
 }

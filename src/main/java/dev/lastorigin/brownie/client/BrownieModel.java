@@ -7,9 +7,11 @@ import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.lastorigin.brownie.Ghillie;
 import dev.lastorigin.brownie.T2Brownie;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
 import org.joml.Quaternionf;
@@ -32,6 +35,7 @@ import org.joml.Vector3f;
 /** The supplied geometry uses cuboids with per-face UVs and linear XYZ keyframes. */
 final class BrownieModel {
     private static final ResourceLocation TEXTURE = asset("textures/entity/brownie.png");
+    private static final ResourceLocation GHILLIE = asset("textures/entity/ghillie.png");
     private final Map<String, Bone> bones = new HashMap<>();
     private final Map<String, Clip> clips = new HashMap<>();
     // Cross-fade between clips of the player in the world. The inventory preview does not take part.
@@ -62,14 +66,30 @@ final class BrownieModel {
             if (data.has("parent")) bones.get(data.get("parent").getAsString()).children.add(bone);
             if (data.has("cubes")) {
                 for (var cube : data.getAsJsonArray("cubes")) {
-                    bone.bake(cube.getAsJsonObject(), width, height);
+                    bake(cube.getAsJsonObject(), width, height, bone.faces);
                 }
             }
         }
+        clothe(resources, "geo/ghillie_hood.geo.json", EquipmentSlot.HEAD);
+        clothe(resources, "geo/ghillie_cape.geo.json", EquipmentSlot.CHEST);
         loadClips(resources, "animations/brownie.animation.json");
         loadClips(resources, "animations/brownie_unarmed.animation.json");
         loadClips(resources, "animations/brownie_kneel.animation.json");
         loadClips(resources, "animations/brownie_reload.animation.json");
+    }
+
+    // Clothing geometry repeats the names of the body bones and hangs its cubes on them.
+    private void clothe(ResourceManager resources, String path, EquipmentSlot slot) throws IOException {
+        JsonObject geometry = read(resources, path).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+        JsonObject description = geometry.getAsJsonObject("description");
+        float width = description.get("texture_width").getAsFloat(), height = description.get("texture_height").getAsFloat();
+        for (JsonElement entry : geometry.getAsJsonArray("bones")) {
+            JsonObject data = entry.getAsJsonObject();
+            if (!data.has("cubes")) continue;
+            List<Face> faces = new ArrayList<>();
+            for (var cube : data.getAsJsonArray("cubes")) bake(cube.getAsJsonObject(), width, height, faces);
+            bones.get(data.get("name").getAsString()).clothes.put(slot, faces);
+        }
     }
 
     private void loadClips(ResourceManager resources, String path) throws IOException {
@@ -144,12 +164,48 @@ final class BrownieModel {
         }
     }
 
+    private static void bake(JsonObject cube, float width, float height, List<Face> faces) {
+        Vector3f start = vector(cube.get("origin"), false);
+        Vector3f end = vector(cube.get("size"), false).add(start);
+        float pad = cube.has("inflate") ? cube.get("inflate").getAsFloat() : 0;
+        Vector3f center = vector(cube.get("pivot"), false);
+        Quaternionf rotation = orientation(vector(cube.get("rotation"), true));
+        Vector3f[] corners = new Vector3f[8];
+        for (int i = 0; i < 8; i++) {
+            corners[i] = new Vector3f((i & 1) == 0 ? end.x - pad : start.x + pad,
+                (i & 2) == 0 ? start.y - pad : end.y + pad,
+                (i & 4) == 0 ? start.z - pad : end.z + pad)
+                .sub(center).rotate(rotation).add(center);
+        }
+        for (var entry : cube.getAsJsonObject("uv").entrySet()) {
+            // Corners run from the upper left clockwise, as viewed from outside.
+            int[] order = switch (entry.getKey()) {
+                case "north" -> new int[]{3, 2, 0, 1};
+                case "south" -> new int[]{6, 7, 5, 4};
+                case "east" -> new int[]{7, 3, 1, 5};
+                case "west" -> new int[]{2, 6, 4, 0};
+                case "up" -> new int[]{2, 3, 7, 6};
+                case "down" -> new int[]{4, 5, 1, 0};
+                default -> throw new IllegalArgumentException(entry.getKey());
+            };
+            Vector3f[] vertices = {corners[order[0]], corners[order[1]], corners[order[2]], corners[order[3]]};
+            Vector3f normal = new Vector3f(vertices[3]).sub(vertices[0])
+                .cross(new Vector3f(vertices[1]).sub(vertices[0])).normalize();
+            JsonObject face = entry.getValue().getAsJsonObject();
+            JsonArray uv = face.getAsJsonArray("uv"), size = face.getAsJsonArray("uv_size");
+            float u = uv.get(0).getAsFloat() / width, v = uv.get(1).getAsFloat() / height;
+            faces.add(new Face(vertices, normal, u, v, u + size.get(0).getAsFloat() / width,
+                v + size.get(1).getAsFloat() / height));
+        }
+    }
+
     private static final class Bone {
         final String name;
         final Vector3f pivot;
         final Vector3f rest;
         final List<Bone> children = new ArrayList<>();
         final List<Face> faces = new ArrayList<>();
+        final Map<EquipmentSlot, List<Face>> clothes = new EnumMap<>(EquipmentSlot.class);
         // The rotation and offset last drawn in the world, and those at the start of the current cross-fade.
         private final Quaternionf turn = new Quaternionf(), fromTurn = new Quaternionf();
         private final Vector3f shift = new Vector3f(), fromShift = new Vector3f();
@@ -159,41 +215,6 @@ final class BrownieModel {
             this.name = name;
             this.pivot = pivot;
             this.rest = rest;
-        }
-
-        void bake(JsonObject cube, float width, float height) {
-            Vector3f start = vector(cube.get("origin"), false);
-            Vector3f end = vector(cube.get("size"), false).add(start);
-            float pad = cube.has("inflate") ? cube.get("inflate").getAsFloat() : 0;
-            Vector3f center = vector(cube.get("pivot"), false);
-            Quaternionf rotation = orientation(vector(cube.get("rotation"), true));
-            Vector3f[] corners = new Vector3f[8];
-            for (int i = 0; i < 8; i++) {
-                corners[i] = new Vector3f((i & 1) == 0 ? end.x - pad : start.x + pad,
-                    (i & 2) == 0 ? start.y - pad : end.y + pad,
-                    (i & 4) == 0 ? start.z - pad : end.z + pad)
-                    .sub(center).rotate(rotation).add(center);
-            }
-            for (var entry : cube.getAsJsonObject("uv").entrySet()) {
-                // Corners run from the upper left clockwise, as viewed from outside.
-                int[] order = switch (entry.getKey()) {
-                    case "north" -> new int[]{3, 2, 0, 1};
-                    case "south" -> new int[]{6, 7, 5, 4};
-                    case "east" -> new int[]{7, 3, 1, 5};
-                    case "west" -> new int[]{2, 6, 4, 0};
-                    case "up" -> new int[]{2, 3, 7, 6};
-                    case "down" -> new int[]{4, 5, 1, 0};
-                    default -> throw new IllegalArgumentException(entry.getKey());
-                };
-                Vector3f[] vertices = {corners[order[0]], corners[order[1]], corners[order[2]], corners[order[3]]};
-                Vector3f normal = new Vector3f(vertices[3]).sub(vertices[0])
-                    .cross(new Vector3f(vertices[1]).sub(vertices[0])).normalize();
-                JsonObject face = entry.getValue().getAsJsonObject();
-                JsonArray uv = face.getAsJsonArray("uv"), size = face.getAsJsonArray("uv_size");
-                float u = uv.get(0).getAsFloat() / width, v = uv.get(1).getAsFloat() / height;
-                faces.add(new Face(vertices, normal, u, v, u + size.get(0).getAsFloat() / width,
-                    v + size.get(1).getAsFloat() / height));
-            }
         }
 
         void hold() {
@@ -262,6 +283,11 @@ final class BrownieModel {
                 var buffer = frame.buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
                 for (Face face : faces) face.draw(stack.last(), buffer, frame.light);
             }
+            clothes.forEach((slot, pieces) -> {
+                if (!Ghillie.worn(frame.player, slot)) return;
+                var buffer = frame.buffers.getBuffer(RenderType.entityCutoutNoCull(GHILLIE));
+                for (Face face : pieces) face.draw(stack.last(), buffer, frame.light);
+            });
             for (Bone child : children) child.draw(stack, frame);
             if (!frame.armed && !frame.preview && (name.equals("hand_right") || name.equals("hand_left"))) {
                 frame.item(stack, pivot, name.equals("hand_left"));

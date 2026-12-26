@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "V": {
+      "item": "minecraft:vine"
+    }
+  },
+  "pattern": [
+    "VVV",
+    "V V"
+  ],
+  "result": {
+    "count": 1,
+    "id": "lao_t2_brownie:ghillie_hood"
+  }
+}

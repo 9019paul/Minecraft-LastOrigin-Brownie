@@ -1,0 +1,12 @@
+GAMETEST 21 passed (gradlew runGameTestServer)
+GAMETEST zombie skeleton creeper spider piglin pillager: range x1 without, x1 with one piece, x0.5 with both, x0.4 sneaking, x0.8 sneaking without
+GAMETEST wolf, iron golem and wither see the wearer as usual
+GAMETEST a chasing creeper keeps its target, a newcomer does not notice
+GAMETEST 5 and 8 vines used, 3 armor, durability 55 and 80, vines repair
+CLIENT husks with their own AI, farthest that noticed / nearest that did not (blocks)
+CLIENT   nothing worn        34 / -     sneaking 27 / 29
+CLIENT   cape only           34 / -
+CLIENT   hood and cape       17 / 19    sneaking 13 / 15
+CLIENT OK crafting table, equipping in the gear screen, each piece on its own
+CLIENT OK standing, aiming, prone, plain player with B off
+CLIENT COMPLETE

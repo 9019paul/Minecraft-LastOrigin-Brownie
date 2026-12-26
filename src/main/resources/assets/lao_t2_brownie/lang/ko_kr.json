@@ -42,5 +42,7 @@
   "hud.lao_t2_brownie.reserve": "예비",
   "hud.lao_t2_brownie.reloading": "재장전 중",
   "hud.lao_t2_brownie.reload": "%s 재장전",
-  "hud.lao_t2_brownie.no_ammo": "탄약 없음"
+  "hud.lao_t2_brownie.no_ammo": "탄약 없음",
+  "item.lao_t2_brownie.ghillie_hood": "길리 후드",
+  "item.lao_t2_brownie.ghillie_cape": "길리 도롱이"
 }

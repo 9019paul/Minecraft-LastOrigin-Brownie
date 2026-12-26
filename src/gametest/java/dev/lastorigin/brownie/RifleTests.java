@@ -30,7 +30,7 @@ public final class RifleTests {
     private static final BrownieShot RUNNING = new BrownieShot(true);
 
     /** A connected survival player with the rifle drawn. Its tick is driven by the test. */
-    private static ServerPlayer shooter(GameTestHelper helper, GameType mode) {
+    static ServerPlayer shooter(GameTestHelper helper, GameType mode) {
         var level = helper.getLevel();
         var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), "brownie-test"), false);
         var player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
@@ -71,7 +71,7 @@ public final class RifleTests {
         return BoundEquipment.owned(player).getDamageValue();
     }
 
-    private static void leave(GameTestHelper helper, ServerPlayer player) {
+    static void leave(GameTestHelper helper, ServerPlayer player) {
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
     }

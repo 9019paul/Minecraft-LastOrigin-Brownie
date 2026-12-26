@@ -51,7 +51,8 @@ public final class BoundEquipment {
         }
     }
 
-    static ItemStack owned(Player player) {
+    /** The bound rifle. Only the server may change it. */
+    public static ItemStack owned(Player player) {
         return player.getData(OWNED);
     }
 

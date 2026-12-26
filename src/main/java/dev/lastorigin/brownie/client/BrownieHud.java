@@ -5,10 +5,12 @@ import static dev.lastorigin.brownie.client.PixelUi.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.lastorigin.brownie.T2Brownie;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
@@ -30,14 +32,20 @@ final class BrownieHud {
     private static final int HOTBAR_HEIGHT = ROWS * ROW_HEIGHT + 13;
     private static final int MARGIN = 9;
     private final BooleanSupplier enabled;
+    private final ReloadProgress reload;
+    private final Supplier<Component> reloadKey;
 
-    BrownieHud(BooleanSupplier enabled) {
+    interface ReloadProgress { float at(float partial); }
+
+    BrownieHud(BooleanSupplier enabled, ReloadProgress reload, Supplier<Component> reloadKey) {
         this.enabled = enabled;
+        this.reload = reload;
+        this.reloadKey = reloadKey;
     }
 
     void register(RegisterGuiLayersEvent event) {
         event.wrapLayer(VanillaGuiLayers.HOTBAR, vanilla -> (graphics, delta) -> {
-            if (active()) render(graphics, Minecraft.getInstance());
+            if (active()) render(graphics, Minecraft.getInstance(), delta.getGameTimeDeltaPartialTick(false));
             else vanilla.render(graphics, delta);
         });
         for (var layer : new ResourceLocation[]{VanillaGuiLayers.PLAYER_HEALTH, VanillaGuiLayers.ARMOR_LEVEL,
@@ -66,7 +74,12 @@ final class BrownieHud {
         for (var layer : new ResourceLocation[]{VanillaGuiLayers.CHAT, VanillaGuiLayers.SUBTITLE_OVERLAY}) {
             event.wrapLayer(layer, vanilla -> (graphics, delta) -> {
                 graphics.pose().pushPose();
-                if (active()) graphics.pose().translate(0, 32 - clearance(graphics), 0);
+                if (active()) {
+                    // Subtitles sit on the right, above the rifle panel when it shows.
+                    int panel = layer == VanillaGuiLayers.SUBTITLE_OVERLAY && AmmoHud.shown(Minecraft.getInstance().player)
+                        ? Mth.ceil(AmmoHud.HEIGHT * scale(graphics)) : 0;
+                    graphics.pose().translate(0, 32 - clearance(graphics) - panel, 0);
+                }
                 vanilla.render(graphics, delta);
                 graphics.pose().popPose();
             });
@@ -91,7 +104,7 @@ final class BrownieHud {
         return Mth.ceil((HOTBAR_HEIGHT + MARGIN) * scale(graphics));
     }
 
-    private static void render(GuiGraphics graphics, Minecraft game) {
+    private void render(GuiGraphics graphics, Minecraft game, float partial) {
         float scale = scale(graphics);
         int width = Mth.floor(graphics.guiWidth() / scale);
         int floor = Mth.floor(graphics.guiHeight() / scale) - MARGIN;
@@ -109,6 +122,7 @@ final class BrownieHud {
         pose.scale(scale, scale, 1);
         pose.translate(width - HOTBAR_WIDTH - MARGIN, floor - HOTBAR_HEIGHT, 0);
         inventory(graphics, game);
+        if (AmmoHud.shown(game.player)) AmmoHud.draw(graphics, game.player, reload.at(partial), reloadKey.get());
         pose.popPose();
         RenderSystem.disableBlend();
     }

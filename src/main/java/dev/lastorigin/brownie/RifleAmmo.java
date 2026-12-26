@@ -25,11 +25,12 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
-/** Magazine and reload rules. Only the server changes the counts; the owner's client reads synced copies. */
+/** Magazine, reload and wear rules. Only the server changes the counts; the owner's client reads synced copies. */
 public final class RifleAmmo {
-    // R04 balance, listed in SPEC_V0.1.md.
+    // R04 and R05 balance, listed in SPEC_V0.1.md.
     public static final int CAPACITY = 30;
     public static final int RELOAD_TICKS = 40;
+    public static final int DURABILITY = 1500;
 
     private static final DeferredRegister.DataComponents COMPONENTS =
         DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, T2Brownie.MOD_ID);
@@ -63,15 +64,33 @@ public final class RifleAmmo {
         BoundEquipment.store(player, rifle);
     }
 
+    /** Remaining durability from 1 to 0. */
+    public static float condition(Player player) {
+        ItemStack rifle = BoundEquipment.owned(player);
+        return 1 - rifle.getDamageValue() / (float) rifle.getMaxDamage();
+    }
+
+    /** At zero durability the bound rifle stays usable at half damage, because it cannot be replaced. */
+    static boolean wornOut(Player player) {
+        ItemStack rifle = BoundEquipment.owned(player);
+        return rifle.getDamageValue() >= rifle.getMaxDamage();
+    }
+
     public static boolean reloading(Player player) {
         return player.hasData(RELOAD);
     }
 
-    /** Spends one loaded round. Creative players keep theirs, as with vanilla bows. */
+    /** Spends one loaded round and one point of durability. Creative players lose neither, as with vanilla bows. */
     static boolean spend(ServerPlayer player) {
         if (player.hasInfiniteMaterials()) return true;
         int count = loaded(player);
         if (count == 0) return false;
+        ItemStack rifle = BoundEquipment.owned(player);
+        if (!wornOut(player)) {
+            // Not hurtAndBreak, which would destroy the only rifle the player can have.
+            rifle.setDamageValue(rifle.getDamageValue() + 1);
+            if (wornOut(player)) tell(player, "worn_out");
+        }
         setLoaded(player, count - 1);
         return true;
     }
@@ -111,7 +130,6 @@ public final class RifleAmmo {
         } else {
             player.setData(RELOAD, player.level().getGameTime() + RELOAD_TICKS);
             sound(player, SoundEvents.CROSSBOW_LOADING_START.value(), 1);
-            tell(player, "reloading");
         }
     }
 
@@ -121,8 +139,6 @@ public final class RifleAmmo {
 
     static void empty(ServerPlayer player) {
         sound(player, SoundEvents.DISPENSER_FAIL, 1.6F);
-        if (reserve(player) == 0) tell(player, "no_ammo");
-        else tell(player, "empty", Component.keybind("key.lao_t2_brownie.reload"));
     }
 
     private static void tick(PlayerTickEvent.Post event) {
@@ -145,15 +161,14 @@ public final class RifleAmmo {
         }
         setLoaded(player, loaded(player) + added);
         sound(player, SoundEvents.CROSSBOW_LOADING_END.value(), 1);
-        tell(player, "loaded", loaded(player), CAPACITY, reserve(player));
     }
 
     private static void sound(ServerPlayer player, SoundEvent sound, float pitch) {
         player.serverLevel().playSound(null, player.blockPosition(), sound, SoundSource.PLAYERS, .7F, pitch);
     }
 
-    private static void tell(ServerPlayer player, String id, Object... values) {
-        player.displayClientMessage(Component.translatable("message.lao_t2_brownie." + id, values), true);
+    private static void tell(ServerPlayer player, String id) {
+        player.displayClientMessage(Component.translatable("message.lao_t2_brownie." + id), true);
     }
 
     private static void packets(RegisterPayloadHandlersEvent event) {

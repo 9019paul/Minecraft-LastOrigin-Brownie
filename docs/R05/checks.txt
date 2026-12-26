@@ -1,0 +1,16 @@
+GAMETEST 16 passed (gradlew runGameTestServer)
+GAMETEST 1 wear per shot, none for a dry fire, none in creative
+GAMETEST worn out rifle is kept, wear stops at 1500, half damage
+GAMETEST wear and rounds survive saving and death
+GAMETEST 3 copper + 2 gunpowder make 32 rounds and leave 1 copper
+CLIENT OK HUD hidden while stowed, after a slot change, with B off, while swimming
+CLIENT OK HUD matches server and client counts at 30 26 9 4 0
+CLIENT OK empty and no ammo hints, rebound key name, Korean and English
+CLIENT OK full reload 0/75 to 30/45, partial reload 22+5 to 27/0
+CLIENT OK durability bar at 70 91 and 100 percent wear
+CLIENT OK crafting 4 times in the inventory gives 64 rounds
+CLIENT OK rejoin keeps rounds, reserve and wear
+CLIENT OK creative shows an endless reserve and spends nothing
+CLIENT OK subtitles move above the rifle panel
+CLIENT OK 854x480, 1280x720 GUI 2 and 3, third person
+CLIENT COMPLETE

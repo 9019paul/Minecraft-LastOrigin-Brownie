@@ -71,7 +71,7 @@ public final class BrownieClient {
     public BrownieClient(IEventBus modBus) {
         modBus.addListener(this::keys);
         modBus.addListener(this::resources);
-        modBus.addListener(new BrownieHud(() -> enabled && model != null)::register);
+        modBus.addListener(new BrownieHud(() -> enabled && model != null, this::reloadProgress, reloadKey::getTranslatedKeyMessage)::register);
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::attack);
         NeoForge.EVENT_BUS.addListener(this::renderPlayer);
@@ -224,9 +224,8 @@ public final class BrownieClient {
                 continue;
             }
             select(requested >= 0 || BoundEquipment.selected(owner) ? -1 : owner.getInventory().selected);
-            owner.displayClientMessage(requested >= 0
-                ? Component.translatable("message.lao_t2_brownie.draw", RifleAmmo.loaded(owner), RifleAmmo.CAPACITY)
-                : Component.translatable("message.lao_t2_brownie.stow"), true);
+            owner.displayClientMessage(Component.translatable("message.lao_t2_brownie."
+                + (requested >= 0 ? "draw" : "stow")), true);
         }
         while (proneKey.consumeClick()) {
             if (!visible() || !BrownieMotion.onLand(owner)) continue;
@@ -249,7 +248,7 @@ public final class BrownieClient {
             return;
         }
         if (RifleAmmo.loaded(owner) == 0 && !owner.hasInfiniteMaterials()) {
-            // The server answers an empty shot with the click and the hint. Ask once per press.
+            // The server answers an empty shot with a click. Ask once per press.
             if (!emptyReported) PacketDistributor.sendToServer(new BrownieShot(false));
             emptyReported = true;
             activeShot = null;
@@ -266,6 +265,11 @@ public final class BrownieClient {
         BrownieShot shot = new BrownieShot(selected == Mode.RUNNING);
         nextShot = now + shot.interval(owner);
         PacketDistributor.sendToServer(shot);
+    }
+
+    /** For the HUD: 0 to 1 while reloading, otherwise negative. */
+    private float reloadProgress(float partial) {
+        return owner != null && RifleAmmo.reloading(owner) ? Mth.lerp(partial, reloadOld, reload) : -1;
     }
 
     private boolean visible() {

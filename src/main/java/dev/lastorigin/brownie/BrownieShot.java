@@ -69,6 +69,7 @@ public record BrownieShot(boolean running) implements CustomPacketPayload {
         // Client and server ticks drift by a tick or two. Accept a slightly early shot but keep the average rate.
         if (now < next - 2) return;
         NEXT_SHOT.put(player, Math.max(now, next) + interval(player));
+        float damage = RifleAmmo.wornOut(player) ? DAMAGE / 2 : DAMAGE;
         if (!RifleAmmo.spend(player)) {
             RifleAmmo.empty(player);
             return;
@@ -81,7 +82,7 @@ public record BrownieShot(boolean running) implements CustomPacketPayload {
             // The ender dragon is hit through its body parts.
             Entity body = target.getEntity() instanceof PartEntity<?> part ? part.getParent() : target.getEntity();
             if (body instanceof Enemy && !player.isAlliedTo(body)) {
-                target.getEntity().hurt(level.damageSources().source(DAMAGE_TYPE, player), DAMAGE);
+                target.getEntity().hurt(level.damageSources().source(DAMAGE_TYPE, player), damage);
             }
         }
         level.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_BLAST,

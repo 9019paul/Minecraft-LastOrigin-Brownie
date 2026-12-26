@@ -34,6 +34,9 @@ final class BrownieModel {
     private static final ResourceLocation TEXTURE = asset("textures/entity/brownie.png");
     private final Map<String, Bone> bones = new HashMap<>();
     private final Map<String, Clip> clips = new HashMap<>();
+    // Cross-fade between clips of the player in the world. The inventory preview does not take part.
+    private String playing;
+    private float changed, drawn, fadeTicks;
 
     private static ResourceLocation asset(String path) {
         return ResourceLocation.fromNamespaceAndPath(T2Brownie.MOD_ID, path);
@@ -147,6 +150,10 @@ final class BrownieModel {
         final Vector3f rest;
         final List<Bone> children = new ArrayList<>();
         final List<Face> faces = new ArrayList<>();
+        // The rotation and offset last drawn in the world, and those at the start of the current cross-fade.
+        private final Quaternionf turn = new Quaternionf(), fromTurn = new Quaternionf();
+        private final Vector3f shift = new Vector3f(), fromShift = new Vector3f();
+        private boolean seen;
 
         Bone(String name, Vector3f pivot, Vector3f rest) {
             this.name = name;
@@ -189,8 +196,21 @@ final class BrownieModel {
             }
         }
 
+        void hold() {
+            fromTurn.set(turn);
+            fromShift.set(shift);
+        }
+
+        private void forget() {
+            seen = false;
+            for (Bone child : children) child.forget();
+        }
+
         void draw(PoseStack stack, Frame frame) {
-            if (!frame.armed && name.equals("weapon_anchor")) return;
+            if (!frame.armed && name.equals("weapon_anchor")) {
+                if (!frame.preview) forget();
+                return;
+            }
             stack.pushPose();
             boolean lowering = frame.transition != null && frame.transition.tracks.containsKey(name);
             Motion motion = (lowering ? frame.transition : frame.clip).tracks.get(name);
@@ -206,13 +226,15 @@ final class BrownieModel {
                 }
             }
             Vector3f offset = new Vector3f();
-            // The source clip already lies flat. Let the pose layer lower the body once.
-            if (frame.lowerFromIdle != null && (name.equals("root") || name.equals("torso")
-                    || name.equals("head") || name.startsWith("leg_") || name.startsWith("foot_"))) {
-                motion = frame.lowerFromIdle.tracks.get(name);
+            float at = lowering ? frame.knee : frame.time;
+            // Prone: the source clip already lies flat, so let the pose layer lower the body once.
+            // Walking fire: keep the legs walking under the aimed upper body.
+            if (frame.lower != null && (name.equals("root") || name.startsWith("leg_") || name.startsWith("foot_")
+                    || frame.prone && (name.equals("torso") || name.equals("head")))) {
+                motion = frame.lower.tracks.get(name);
+                at = frame.lowerTime;
             }
             if (motion != null) {
-                float at = lowering ? frame.knee : frame.time;
                 offset.set(motion.position.sample(at)).mul(1 - frame.swim);
                 rotation.add(motion.rotation.sample(at));
             }
@@ -222,8 +244,20 @@ final class BrownieModel {
             if (hands != null) {
                 rotation.add(hands.rotation.sample(frame.reloadTime).mul(frame.reloadWeight, new Vector3f()));
             }
+            Quaternionf angle = orientation(rotation);
+            if (!frame.preview) {
+                frame.look(name, angle, stack);
+                if (frame.fade < 1 && seen) {
+                    fromTurn.slerp(angle, frame.fade, angle);
+                    fromShift.lerp(offset, frame.fade, offset);
+                }
+                turn.set(angle);
+                shift.set(offset);
+                seen = true;
+                if (name.equals("torso")) frame.torso.set(angle);
+            }
             stack.translate(offset.x,offset.y,offset.z);
-            stack.rotateAround(orientation(rotation), pivot.x, pivot.y, pivot.z);
+            stack.rotateAround(angle, pivot.x, pivot.y, pivot.z);
             if (!faces.isEmpty()) {
                 var buffer = frame.buffers.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
                 for (Face face : faces) face.draw(stack.last(), buffer, frame.light);
@@ -236,10 +270,46 @@ final class BrownieModel {
         }
     }
 
+    /** View direction in degrees: up, and sideways from the drawn body. The rifle follows it as aim goes to 1. */
+    record Look(float up, float side, float aim) {}
+
     private record Frame(MultiBufferSource buffers, int light, LocalPlayer player, Clip clip, float time,
                          boolean armed, float swim, float phase, float tread, float swing, boolean preview,
-                         HumanoidModel<?> vanilla, float knee, Clip transition, BrownieMotion.Pose pose, Clip lowerFromIdle,
-                         Clip reload, float reloadTime, float reloadWeight) {
+                         HumanoidModel<?> vanilla, float knee, Clip transition, BrownieMotion.Pose pose, boolean prone,
+                         Clip lower, float lowerTime, Clip reload, float reloadTime, float reloadWeight,
+                         Look look, float fade, Quaternionf torso) {
+        // Turns a child of the torso about an axis of the model rather than of the leaning torso.
+        private Quaternionf fromModel(Quaternionf turn) {
+            return new Quaternionf(torso).conjugate().mul(turn).mul(torso);
+        }
+
+        void look(String name, Quaternionf angle, PoseStack stack) {
+            if (pose.death() > 0) return;
+            float level = Mth.lerp(pose.crawl(), Mth.clamp(look.up, -65, 65), Mth.clamp(look.up, -3, 35)) * look.aim;
+            float lean = armed ? level * .4F * (1 - pose.crawl()) : 0;
+            switch (name) {
+                case "torso" -> {
+                    if (lean != 0) angle.premul(new Quaternionf().rotationX(lean * Mth.DEG_TO_RAD));
+                }
+                case "head" -> {
+                    // animate() already pitches the head when the hands are free.
+                    float up = armed ? Mth.clamp(look.up, -50, 50) * Mth.lerp(look.aim, .65F, .85F) - lean : 0;
+                    float side = Mth.clamp(look.side, -65, 65) * (1 - swim) * (1 - pose.crawl());
+                    angle.premul(fromModel(new Quaternionf().rotationY(-side * Mth.DEG_TO_RAD)
+                        .rotateX(up * Mth.DEG_TO_RAD)));
+                }
+                case "arm_left", "arm_right" -> {
+                    // Turn both arms and the rifle as one piece about the chest, so the grip never opens.
+                    if (!armed) return;
+                    float turn = level - lean + 2.5F * pose.crawl();
+                    // The prone arms expect a chest leaning 60 degrees. Keep the rifle level until it gets there.
+                    float down = pose.crawl() * (1 + .78F * (1 - pose.crawl()));
+                    if (prone) turn -= 60 * (1 - Math.min(1, down));
+                    stack.rotateAround(fromModel(new Quaternionf().rotationX(turn * Mth.DEG_TO_RAD)), 0, 21, 0);
+                }
+            }
+        }
+
         void animate(String name, Vector3f angles) {
             boolean left = name.endsWith("_left");
             int side = left ? -1 : 1;
@@ -317,25 +387,45 @@ final class BrownieModel {
 
     void draw(PoseStack stack, MultiBufferSource buffers, int light, LocalPlayer player,
               String name, float seconds, float partial, boolean armed, float swim,
-              HumanoidModel<?> vanilla, float knee, BrownieMotion.Pose pose, float reload, float reloadWeight) {
+              HumanoidModel<?> vanilla, float knee, BrownieMotion.Pose pose, float reload, float reloadWeight,
+              Look look, String legs, float legSeconds) {
         Clip clip = clips.get(name);
+        float now = player.tickCount + partial;
+        String key = legs == null ? name : name + legs;
+        if (!key.equals(playing)) {
+            // Skip poses that were last drawn long ago, and kneeling down or up, which has its own transition.
+            boolean own = playing != null && !name.contains("fire.") && !playing.contains("fire.")
+                && name.startsWith("rifle.") == playing.startsWith("rifle.")
+                && (name.endsWith("idle") && playing.endsWith("kneel") || name.endsWith("kneel") && playing.endsWith("idle"));
+            fadeTicks = playing == null || Math.abs(now - drawn) > 2 || own ? 0
+                : name.contains("fire.") && !name.endsWith("prone") ? 2 : 4;
+            for (Bone bone : bones.values()) bone.hold();
+            playing = key;
+            changed = now;
+        }
+        drawn = now;
+        float faded = fadeTicks == 0 ? 1 : Mth.clamp((now - changed) / fadeTicks, 0, 1);
         float phase = (player.tickCount + partial) * .28F;
         float tread = player.isInWater() && !player.onGround() ? 1 - swim : 0;
         float swing = player.getAttackAnim(partial);
         boolean prone = name.equals("rifle.fire.prone");
         // Rotation offsets on top of the current armed pose. Lying down needs its own set.
         Clip hands = reloadWeight > 0 ? clips.get(prone ? "rifle.reload.prone" : "rifle.reload") : null;
-        bones.get("root").draw(stack, new Frame(buffers, light, player, clip, seconds % clip.length,
+        bones.get("root").draw(stack, new Frame(buffers, light, player, clip, Mth.positiveModulo(seconds, clip.length),
             armed, swim, phase, tread, swing, false, vanilla, knee,
             knee > 0 && knee < 1 ? clips.get("knee_transition") : null, pose,
-            prone ? clips.get("rifle.idle") : null, hands, hands == null ? 0 : reload * hands.length, reloadWeight));
+            prone, prone ? clips.get("rifle.idle") : legs == null ? null : clips.get(legs),
+            legs == null ? 0 : Mth.positiveModulo(legSeconds, clips.get(legs).length),
+            hands, hands == null ? 0 : reload * hands.length, reloadWeight,
+            look, faded * faded * (3 - 2 * faded), new Quaternionf()));
     }
 
     // Sample the unarmed clip without borrowing the player's hands, swing or swimming state.
     void drawIdle(PoseStack stack, MultiBufferSource buffers, LocalPlayer player, float seconds) {
         Clip idle = clips.get("idle");
         bones.get("root").draw(stack, new Frame(buffers, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,
-            player, idle, seconds % idle.length, false, 0, 0, 0, 0, true, null, 0, null, null, null, null, 0, 0));
+            player, idle, seconds % idle.length, false, 0, 0, 0, 0, true, null, 0, null, null, false, null, 0,
+            null, 0, 0, null, 1, null));
     }
 
     void drawEquipment(PoseStack stack, MultiBufferSource buffers, int light) {

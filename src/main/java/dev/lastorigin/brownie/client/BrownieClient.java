@@ -40,6 +40,10 @@ public final class BrownieClient {
     private float knee, kneeOld;
     private float reload, reloadOld, reloadWeight, reloadWeightOld;
     private boolean emptyReported;
+    // Gait cycles walked so far. Walking backward runs it down. The walk and sprint clips share the same phase.
+    private float stride, strideOld;
+    private boolean strode;
+    private float aim, aimOld;
     private int requested = -1;
     private BrownieModel model;
     private BrownieMotion motion = new BrownieMotion();
@@ -51,6 +55,9 @@ public final class BrownieClient {
     private int started;
     private int nextShot;
     private int step;
+
+    // Lengths of the walk and sprint clips.
+    private static final float WALK_TICKS = 16, SPRINT_TICKS = 10;
 
     private enum Mode {
         STANDING("standing"), RUNNING("running"), PRONE("prone");
@@ -164,6 +171,8 @@ public final class BrownieClient {
             knee = kneeOld = 0;
             reload = reloadOld = reloadWeight = reloadWeightOld = 0;
             emptyReported = false;
+            stride = strideOld = aim = aimOld = 0;
+            strode = false;
             prone = false;
             activeShot = null;
             nextShot = 0;
@@ -174,6 +183,15 @@ public final class BrownieClient {
             kneeOld = knee;
             if (!BrownieMotion.onLand(owner) || !owner.isAlive()) prone = false;
             motion.tick(owner, prone);
+            strideOld = stride;
+            if (moving()) {
+                // Set off with the feet passing each other, close to the standing pose.
+                if (!strode) stride = strideOld = .3F;
+                stride += (motion.backward() ? -1 : 1) * (owner.isSprinting() ? 1 / SPRINT_TICKS : 1 / WALK_TICKS);
+            }
+            strode = moving();
+            aimOld = aim;
+            aim = equipped() && (activeShot != null || prone) ? Math.min(1, aim + .5F) : Math.max(0, aim - .25F);
             boolean low = owner.isCrouching() && !prone && !owner.isVisuallySwimming() && owner.onGround();
             knee = Mth.approach(knee, low ? 1 : 0, .25F);
             reloadOld = reload;
@@ -242,6 +260,7 @@ public final class BrownieClient {
         // The running loop contains two shots, one on each alternating step.
         step = selected == Mode.RUNNING && activeShot == Mode.RUNNING ? 1 - step : 0;
         activeShot = selected;
+        aim = Math.max(aim, .5F);
         emptyReported = false;
         started = now;
         BrownieShot shot = new BrownieShot(selected == Mode.RUNNING);
@@ -270,8 +289,7 @@ public final class BrownieClient {
         float amount = Mth.lerp(partial, kneeOld, knee);
         float blend = amount*amount*(3-2*amount);
         boolean kneeling = blend > 0 && !crawling && !owner.isVisuallySwimming() && !dying;
-        boolean aiming = armed && (activeShot != null || prone);
-        String clip;
+        String clip, legs = null;
         float ticks = owner.tickCount + partial;
         if (dying) {
             clip = "idle";
@@ -287,14 +305,18 @@ public final class BrownieClient {
             clip = "kneel";
         } else if (moving()) {
             clip = owner.isSprinting() ? "sprint" : "walk";
+            ticks = Mth.lerp(partial, strideOld, stride) * (owner.isSprinting() ? SPRINT_TICKS : WALK_TICKS);
         } else {
             clip = "idle";
         }
+        if (clip.equals("fire.standing") && moving()) legs = "rifle.walk";
         var stack = event.getPoseStack();
         stack.pushPose();
         if (owner.isCrouching()) stack.translate(0, owner.getScale() / 8F, 0);
-        float yaw = aiming || crawling || owner.isSwimming()
-            ? owner.getViewYRot(partial) : Mth.rotLerp(partial, owner.yBodyRotO, owner.yBodyRot);
+        float aiming = armed ? Mth.lerp(partial, aimOld, aim) : 0;
+        float yaw = Mth.rotLerp(partial, owner.yBodyRotO, owner.yBodyRot);
+        yaw = crawling || owner.isSwimming() ? owner.getViewYRot(partial)
+            : Mth.rotLerp(aiming, yaw, owner.getViewYRot(partial));
         stack.mulPose(Axis.YP.rotationDegrees(180 - yaw));
         float scale = owner.getScale() * .053F;
         stack.scale(scale, scale, scale);
@@ -316,7 +338,9 @@ public final class BrownieClient {
         }
         model.draw(stack, event.getMultiBufferSource(), event.getPackedLight(), owner,
             armed ? "rifle." + clip : clip, ticks / 20F, partial, armed, swim, vanilla, kneeling ? blend : 0, motion.sample(owner, partial, kneeling ? blend : 0, armed, swim),
-            Mth.lerp(partial, reloadOld, reload), armed ? Mth.lerp(partial, reloadWeightOld, reloadWeight) : 0);
+            Mth.lerp(partial, reloadOld, reload), armed ? Mth.lerp(partial, reloadWeightOld, reloadWeight) : 0,
+            new BrownieModel.Look(-owner.getViewXRot(partial), Mth.wrapDegrees(owner.getViewYRot(partial) - yaw), aiming),
+            legs, Mth.lerp(partial, strideOld, stride) * WALK_TICKS / 20F);
         stack.popPose();
         event.setCanceled(true);
     }

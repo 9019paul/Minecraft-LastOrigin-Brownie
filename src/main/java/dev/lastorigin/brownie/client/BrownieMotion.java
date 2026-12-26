@@ -14,6 +14,7 @@ final class BrownieMotion {
     private float landing, landingOld, strength, vertical, bite, biteOld;
     private float sideStep, sideOld;
     private int offGround;
+    private boolean backward;
     private InteractionHand foodHand = InteractionHand.MAIN_HAND;
 
     private static float ease(float value) {
@@ -25,6 +26,9 @@ final class BrownieMotion {
         return !p.isInWaterOrBubble() && !p.isInLava() && !p.getAbilities().flying
             && !p.isPassenger() && !p.onClimbable() && !p.isFallFlying() && !p.isSleeping();
     }
+
+    /** Direction of the last step, relative to the body. */
+    boolean backward() { return backward; }
 
     void tick(LocalPlayer p, boolean prone) {
         previousDistance=distance;
@@ -41,7 +45,8 @@ final class BrownieMotion {
         boolean moving=speed>.003F && speed<1 && (p.onGround() || p.isVisuallyCrawling());
         walk=Mth.approach(walk, moving ? 1 : 0, .25F);
         if (moving) {
-            float direction=ahead < -speed*.5F ? -1 : 1;
+            backward=ahead < -speed*.5F;
+            float direction=backward ? -1 : 1;
             distance+=direction*Math.min(speed,low ? .12F : .20F);
             sideStep=Mth.approach(sideStep, direction*lateral/speed, .35F);
         }
@@ -195,8 +200,9 @@ final class BrownieMotion {
                     else target(a,tuck,-8,0,s*5);
                 }
                 float reach=crawl*(1-crawl);
-                if(body)target(a,crawl+.78F*reach,-76+1.3F*breath+stride*Mth.cos(phase*2),armed?-11:5*Mth.sin(phase)*stride,3*stride*Mth.cos(phase));
-                if(head)target(a,crawl+.54F*reach,67-breath,armed?8:0,-2*stride*Mth.cos(phase));
+                // With the rifle the chest stays up on the elbows, which keeps both hands above the ground.
+                if(body)target(a,crawl+.78F*reach,(armed?-60:-76)+1.3F*breath+stride*Mth.cos(phase*2),armed?-11:5*Mth.sin(phase)*stride,3*stride*Mth.cos(phase));
+                if(head)target(a,crawl+.54F*reach,(armed?51:67)-breath,armed?8:0,-2*stride*Mth.cos(phase));
                 if(arm && !armed) {
                     if(palm)target(a,crawl,-12+4*push,0,s*3);
                     else if(fore)target(a,crawl*crawl,74-28*drive+5*push,s*12,-s*20);

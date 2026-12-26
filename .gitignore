@@ -62,6 +62,7 @@
 !/docs/BROWNIE_RIFLE_MOVEMENT.md
 !/docs/BROWNIE_RIFLE_MOVEMENT_POLISH.md
 !/docs/BROWNIE_SHOOTING_ANIMATIONS.md
+!/docs/R01/
 !/docs/R03/
 !/docs/R03-A/
 !/docs/R04/
@@ -70,6 +71,7 @@
 /docs/*/*
 !/docs/*/checks.txt
 !/docs/*/index.html
+!/docs/R01/*.png
 !/docs/R03/*.png
 !/docs/R04/*.png
 !/docs/BoundV2/*.png

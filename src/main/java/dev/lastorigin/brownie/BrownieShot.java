@@ -32,7 +32,7 @@ public record BrownieShot(boolean running) implements CustomPacketPayload {
     // Tagged bypasses_cooldown: shots land faster than the 10 ticks in which vanilla ignores equal damage.
     private static final ResourceKey<DamageType> DAMAGE_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE,
         ResourceLocation.fromNamespaceAndPath(T2Brownie.MOD_ID, "rifle"));
-    // Provisional R04 balance, listed in SPEC_V0.1.md.
+    // R04 balance, listed in SPEC_V0.1.md.
     private static final float DAMAGE = 3;
     private static final Map<ServerPlayer, Long> NEXT_SHOT = new WeakHashMap<>();
 

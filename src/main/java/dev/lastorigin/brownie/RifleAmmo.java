@@ -27,7 +27,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /** Magazine and reload rules. Only the server changes the counts; the owner's client reads synced copies. */
 public final class RifleAmmo {
-    // Provisional R04 balance, listed in SPEC_V0.1.md.
+    // R04 balance, listed in SPEC_V0.1.md.
     public static final int CAPACITY = 30;
     public static final int RELOAD_TICKS = 40;
 

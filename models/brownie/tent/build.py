@@ -22,7 +22,7 @@ def radius(v):
     i=next((i for i in range(len(L)-1) if v<L[i+1]),len(L)-2);return P[i][1]+(P[i+1][1]-P[i][1])*(v-L[i])/(L[i+1]-L[i]),i
 CAMO=dict(dark='#2b3633',low='#44534e',mid='#57675f',tan='#80806a',light='#a3aa9b')
 TARP=['#1f2925','#29352f','#33413a','#3f4e46'];LINING=['#26302c','#313d38','#3a4741','#465550'];POLE=['#23282b','#3a4145','#59636a','#6f7b83','#59636a','#3a4145']
-PALE=['#8f9793','#b4bbb7','#cdd3cf','#e2e6e2'];WEB=['#15181a','#212527','#30363a']
+PALE=['#8f9793','#b4bbb7','#cdd3cf','#e2e6e2'];WEB=['#15181a','#212527','#30363a'];ROPE=['#8a7a52','#b3a273','#c9b988','#a5945f']
 # Atlas corners. A side is W texels wide and T high.
 W,T=192,144;HALF=W/S/2
 SIDE=dict(front=(0,0),back=(W,0),left=(0,T),right=(W,T));DARK=(0,2*T);FLOOR=(64,2*T);ROLL=(2*W,0);CORD=(2*W,64)
@@ -161,6 +161,7 @@ def lining(x,y,r): return LINING[1 if y==15 or (x+y)%8==0 and r.random()<.6 else
 def tarp(x,y,r): return TARP[0 if x==0 or y==0 else 3 if (x//2+y//2)%2 and r.random()<.7 else 2 if r.random()<.8 else 1]
 def flap(x,y,r): return PALE[0] if y in(0,15) or r.random()<.12 else PALE[1]
 def pole(x,y,r): return POLE[min(5,x*6//16)]
+def cord(x,y,r): return ROPE[(y+x//4)%4]
 def icon():
     """Packed into a bundle with two straps and a handle."""
     tone=dict(k='#1c2422',d='#2b3633',m='#44534e',g='#57675f',l='#a3aa9b',s='#15181a',b='#30363a');im=Image.new('RGBA',(16,16))
@@ -179,7 +180,7 @@ if __name__=='__main__':
         path=ASSETS/name;raw=json.dumps(data,separators=(',',':')).encode()
         if check: assert path.read_bytes()==raw,path
         else: path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(raw)
-    for name,im in(('block/tent',art),('block/tent_cloth',art.crop((250,60,266,76))),('item/tent',icon()),*((f'block/tent_{f.__name__}',tile(f)) for f in(lining,tarp,flap,pole))):
+    for name,im in(('block/tent',art),('block/tent_cloth',art.crop((250,60,266,76))),('item/tent',icon()),*((f'block/tent_{f.__name__}',tile(f)) for f in(lining,tarp,flap,pole,cord))):
         path=ASSETS/f'textures/{name}.png'
         if check: assert Image.open(path).convert('RGBA').tobytes()==im.tobytes(),path
         else: path.parent.mkdir(parents=True,exist_ok=True);im.save(path)

@@ -1,10 +1,11 @@
-GAMETEST 42 passed (gradlew runGameTestServer), 12 of them for the tent
+GAMETEST 43 passed (gradlew runGameTestServer), 13 of them for the tent
 GAMETEST four directions, both halves of the doorway: 56 blocks of cloth, 32 free cells, folded back to the same ground, one tent carried
 GAMETEST refused without any change: stone, leaves, flower, water and torch in five places, hole, dirt path and slab in the ground, a mob in the wall, a second tent
 GAMETEST grass inside makes way
 GAMETEST losing any of the 56 pieces, by hand or by a mob: no cloth left, exactly one tent. None in creative mode
 GAMETEST explosions at the middle, the door and a corner: no cloth left, exactly one tent
 GAMETEST lowered door stops the player, all 12 pieces of the front open and close it, the other walls never open
+GAMETEST from four places inside, looking at the cord, the roll and both walls beside the doorway closes the door, the lowered door opens it, the open doorway itself stays free
 GAMETEST standing room in the whole 4 by 4, chests open and lanterns stand on all 16 cells, a chest left inside keeps its content
 GAMETEST no daylight in any of the 32 free cells behind the lowered door, some through the open door, torches hold on the inner walls
 GAMETEST not folded with a pig or the player inside, or with an item in hand
@@ -14,6 +15,7 @@ CLIENT OK crafted at a table, leaves in the way reported and nothing placed
 CLIENT OK pitched across the corner of four chunks, client and server agree on 56 blocks
 CLIENT OK walking: stopped by the lowered door, in through the open door, stopped by the back and side walls and by the door closed from inside
 CLIENT OK walked in and out on camera: the dome turns into the room between two frames, no loading and no fade
+CLIENT OK closed from inside with the cord and with the roll, opened with the lowered door, walked past the cord
 CLIENT OK rain stays outside, monsters do not appear inside
 CLIENT OK saved and loaded the world: tent whole, door still open, folded back to one tent
 CLIENT OK a tent pitched with the first version is not drawn until its door is used once

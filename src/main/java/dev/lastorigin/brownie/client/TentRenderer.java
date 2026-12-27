@@ -209,6 +209,14 @@ final class TentRenderer implements BlockEntityRenderer<Tent.Entity> {
                 paint.quad(lining, DOWN, a, 2, 2, a + 1, 2, 2, a + 1, 2, OUTSIDE, a, 2, OUTSIDE);
                 paint.quad(tarp, UP, a, FLOOR, OUTSIDE, a + 1, FLOOR, OUTSIDE, a + 1, FLOOR, 2, a, FLOOR, 2);
             }
+            // The door rolled up above it, and the cord that lets it down again. Both hang in front of pieces that work the door.
+            var cord = sprite("tent_cord");
+            bar(paint, sprite("tent_flap"), -1.1F, 2.03F, 1.7F, 0, 2.33F, 2);
+            bar(paint, sprite("tent_flap"), 0, 2.03F, 1.7F, 1.1F, 2.33F, 2);
+            for (float x : new float[]{-.62F, .62F}) bar(paint, tarp, x - .05F, 2.01F, 1.68F, x + .05F, 2.35F, 2);
+            bar(paint, cord, -1.3F, 2.14F, 1.88F, -1.1F, 2.19F, 1.93F);
+            bar(paint, cord, -1.3F, 1.24F, 1.88F, -1.25F, 2.19F, 1.93F);
+            bar(paint, cord, -1.34F, 1.1F, 1.84F, -1.21F, 1.24F, 1.97F);
         }
         for (int x = -2; x <= 2; x += 4) {
             for (int z = -2; z <= 2; z += 4) {
@@ -234,6 +242,15 @@ final class TentRenderer implements BlockEntityRenderer<Tent.Entity> {
         paint.quad(tile, SIDES, -away, low, a + 1, -away, low, a, -away, high, a, -away, high, a + 1);
         paint.quad(tile, SIDES, away, low, a, away, low, a + 1, away, high, a + 1, away, high, a);
         if (front) paint.quad(tile, ENDS, a + 1, low, away, a, low, away, a, high, away, a + 1, high, away);
+    }
+
+    /** A small box on the front wall. Its back stays hidden. */
+    private static void bar(Painter paint, TextureAtlasSprite tile, float x0, float y0, float z0, float x1, float y1, float z1) {
+        paint.quad(tile, ENDS, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0);
+        paint.quad(tile, SIDES, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+        paint.quad(tile, SIDES, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1);
+        paint.quad(tile, UP, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0);
+        paint.quad(tile, DOWN, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
     }
 
     /** Draws one face of a block at a time, with the whole tile on it. Corners run counterclockwise from the lower left. */

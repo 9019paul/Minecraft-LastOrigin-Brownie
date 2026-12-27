@@ -3,6 +3,7 @@ package dev.lastorigin.brownie;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -28,6 +29,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -329,6 +331,46 @@ public final class TentTests {
                 RifleTests.leave(helper, player);
             });
         });
+    }
+
+    @GameTest(template = "plot")
+    public static void theDoorWorksFromInside(GameTestHelper helper) {
+        var player = camper(helper);
+        for (Direction door : Direction.Plane.HORIZONTAL) {
+            give(player);
+            helper.assertTrue(pitch(helper, player, door, 0), "pitched");
+            for (Vec3 stand : List.of(new Vec3(0, 0, 0), new Vec3(-1.2, 0, -1.5), new Vec3(1.5, 0, 1), new Vec3(-.8, 0, 1.2))) {
+                // The lowered door, then the cord, the rolled up door and the walls beside the doorway.
+                for (Vec3 spot : List.of(new Vec3(-1.27, 1.7, 2), new Vec3(-1.27, 1.17, 2), new Vec3(0, 2.18, 1.9), new Vec3(.8, 2.1, 1.9), new Vec3(1.3, 1.2, 2), new Vec3(-1.3, .5, 2))) {
+                    helper.assertTrue(use(helper, player, door, stand, new Vec3(.3, 1.2, 2)), "opened from " + stand);
+                    helper.assertTrue(doorIsOpen(helper, door), "open from " + stand);
+                    helper.assertFalse(use(helper, player, door, stand, new Vec3(0, 1.2, 2.9)), "nothing to click in the open doorway from " + stand);
+                    helper.assertTrue(use(helper, player, door, stand, spot), "reached " + spot + " from " + stand);
+                    helper.assertFalse(doorIsOpen(helper, door), "closed at " + spot + " from " + stand);
+                }
+            }
+            player.moveTo(helper.absoluteVec(new Vec3(4, 2, -20)));
+            player.gameMode.destroyBlock(cell(helper, door, 0, 0, 2));
+            takeDropped(helper);
+        }
+        RifleTests.leave(helper, player);
+    }
+
+    private static boolean doorIsOpen(GameTestHelper helper, Direction door) {
+        return helper.getLevel().getBlockState(cell(helper, door, 0, 0, 2)).getValue(Tent.OPEN);
+    }
+
+    /** Looks from one point of the tent to another and right clicks. Returns whether a piece of the tent was in reach there. */
+    private static boolean use(GameTestHelper helper, ServerPlayer player, Direction door, Vec3 stand, Vec3 look) {
+        Vec3 middle = Vec3.atLowerCornerOf(helper.absolutePos(MIDDLE));
+        float turn = (float) Math.toRadians(-door.toYRot());
+        Vec3 feet = middle.add(stand.yRot(turn));
+        player.moveTo(feet.x, feet.y, feet.z, 0, 0);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, middle.add(look.yRot(turn)));
+        if (!(player.pick(player.blockInteractionRange(), 1, false) instanceof BlockHitResult hit) || hit.getType() == HitResult.Type.MISS
+                || !helper.getLevel().getBlockState(hit.getBlockPos()).is(Tent.BLOCK.get())) return false;
+        player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit);
+        return true;
     }
 
     @GameTest(template = "plot")

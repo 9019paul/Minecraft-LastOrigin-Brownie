@@ -4,12 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -17,8 +19,12 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -34,19 +40,23 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
  * The army tent: 56 blocks of cloth around a room of 4 by 4 that stays ordinary free space. A block knows its own cell and
  * the side of the door, which is enough to find all the others, so nothing else is stored. Losing one block folds the whole
- * tent. Only the anchor drops the item, which makes it exactly one.
+ * tent. Only the anchor drops the item, which makes it exactly one. The cloth lets no light through, so the room is as dark
+ * as a cave. The anchor also draws the whole tent, see client/TentRenderer.
  */
-public final class Tent extends Block {
+public final class Tent extends Block implements EntityBlock {
     /** A cell seen with the door towards +z. The middle of the floor is the corner shared by the cells -1 and 0. */
     public record Cell(int x, int y, int z) {
-        BlockPos at(BlockPos middle, Direction facing) {
+        public BlockPos at(BlockPos middle, Direction facing) {
             return switch (facing) {
                 case WEST -> middle.offset(-z - 1, y, x);
                 case NORTH -> middle.offset(-x - 1, y, -z - 1);
@@ -56,8 +66,13 @@ public final class Tent extends Block {
         }
 
         /** Whether this piece changes with the door: the front below the roof and the roof edge that holds the roll. */
-        public boolean door() {
+        boolean door() {
             return x >= -2 && x < 2 && z == (y < 2 ? 2 : 1);
+        }
+
+        /** Whether this piece is the way in. */
+        boolean doorway() {
+            return (x == -1 || x == 0) && y < 2 && z == 2;
         }
     }
 
@@ -94,6 +109,21 @@ public final class Tent extends Block {
     static final DeferredItem<Item> ITEM = T2Brownie.ITEMS.register("tent",
         () -> new TentItem(BLOCK.get(), new Item.Properties().stacksTo(1)));
 
+    private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, T2Brownie.MOD_ID);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Entity>> ENTITY = ENTITIES.register("tent",
+        () -> BlockEntityType.Builder.of(Entity::new, BLOCK.get()).build(null));
+
+    /** Stands at the anchor so that something draws the tent. It holds no data yet. */
+    public static final class Entity extends BlockEntity {
+        Entity(BlockPos pos, BlockState state) {
+            super(ENTITY.get(), pos, state);
+        }
+
+        public BlockPos middle() {
+            return Tent.middle(getBlockPos(), getBlockState());
+        }
+    }
+
     private final VoxelShape[] shapes = new VoxelShape[CELLS.size() * 8];
 
     private Tent(Properties properties) {
@@ -103,6 +133,40 @@ public final class Tent extends Block {
 
     static void register(IEventBus bus) {
         BLOCKS.register(bus);
+        ENTITIES.register(bus);
+        NeoForge.EVENT_BUS.addListener(Tent::keepMonstersOut);
+    }
+
+    // Nothing may appear in the dark room of a tent that was left alone. Walking in through the open door stays possible.
+    private static void keepMonstersOut(MobSpawnEvent.PositionCheck event) {
+        if (event.getSpawnType() == MobSpawnType.NATURAL && covers(event.getLevel(), BlockPos.containing(event.getX(), event.getY(), event.getZ()))) {
+            event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+        }
+    }
+
+    /** Whether this position is in the room of a tent. */
+    static boolean covers(BlockGetter level, BlockPos pos) {
+        return level.getBlockState(pos.above()).getBlock() instanceof Tent || level.getBlockState(pos.above(2)).getBlock() instanceof Tent;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return cell(state).equals(ANCHOR) ? new Entity(pos, state) : null;
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.ENTITYBLOCK_ANIMATED;
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return false;
+    }
+
+    @Override
+    protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return state.getValue(OPEN) && cell(state).doorway() ? 0 : 15;
     }
 
     @Override
@@ -110,7 +174,7 @@ public final class Tent extends Block {
         builder.add(PART, FACING, OPEN);
     }
 
-    static Cell cell(BlockState state) {
+    public static Cell cell(BlockState state) {
         return CELLS.get(state.getValue(PART));
     }
 
@@ -207,7 +271,7 @@ public final class Tent extends Block {
         return shapes[key];
     }
 
-    /** Upright walls and a stepped roof that follow the cloth, in blocks around the middle of the floor. */
+    /** Walls of full blocks towards the room, cut off at the cloth outside, and a stepped roof. In blocks around the middle of the floor. */
     private static VoxelShape shape(Cell cell, Direction facing, boolean open) {
         VoxelShape shape = Shapes.empty();
         if (cell.y == 2) {
@@ -220,7 +284,7 @@ public final class Tent extends Block {
             }
             return shape.optimize();
         }
-        double in = cell.y == 0 ? 2.55 : 2.05, out = cell.y == 0 ? 2.92 : 2.6, gap = cell.y == 0 ? 1.2 : 1;
+        double in = 2, out = cell.y == 0 ? 2.92 : 2.6, gap = cell.y == 0 ? 1.2 : 1;
         int y = cell.y;
         shape = Shapes.or(cut(cell, facing, -out, y, -out, -in, y + 1, out), cut(cell, facing, in, y, -out, out, y + 1, out),
             cut(cell, facing, -out, y, -out, out, y + 1, -in));

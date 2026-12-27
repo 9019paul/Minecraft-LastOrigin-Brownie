@@ -20,8 +20,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -287,6 +289,10 @@ public final class TentTests {
             helper.assertFalse(ChestBlock.isChestBlockedAt(level, pos), "a chest opens at " + cell);
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             helper.assertTrue(Blocks.LANTERN.defaultBlockState().canSurvive(level, pos), "a lantern stands at " + cell);
+            if (cell.x() == 1) {
+                Direction inward = door.getCounterClockWise().getOpposite();
+                helper.assertTrue(Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, inward).canSurvive(level, pos.above()), "a torch holds on the wall at " + cell);
+            }
         }
         // Folding leaves what the player put inside.
         BlockPos chest = cell(helper, door, 1, 0, -2);
@@ -298,6 +304,31 @@ public final class TentTests {
         level.setBlock(chest, Blocks.AIR.defaultBlockState(), 2);
         helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(chest).inflate(3)).forEach(ItemEntity::discard);
         RifleTests.leave(helper, player);
+    }
+
+    @GameTest(template = "plot")
+    public static void theRoomIsDark(GameTestHelper helper) {
+        var player = camper(helper);
+        var level = helper.getLevel();
+        Direction door = Direction.NORTH;
+        pitch(helper, player, door, 0);
+        BlockPos middle = cell(helper, door, 0, 0, 0), front = cell(helper, door, 0, 1, 3), anchor = cell(helper, door, 0, 0, 2);
+        helper.assertTrue(level.getBlockEntity(anchor) instanceof Tent.Entity, "the anchor draws the tent");
+        helper.assertTrue(level.getBlockEntity(cell(helper, door, 1, 0, 2)) == null, "no other piece does");
+        helper.assertTrue(Tent.covers(level, middle) && Tent.covers(level, middle.above()) && !Tent.covers(level, front), "monsters appear outside only");
+        // The light engine works between ticks.
+        helper.runAfterDelay(10, () -> {
+            for (Tent.Cell cell : Tent.ROOM) helper.assertValueEqual(level.getBrightness(LightLayer.SKY, cell.at(helper.absolutePos(MIDDLE), door)), 0, "daylight behind the lowered door at " + cell);
+            int outside = level.getBrightness(LightLayer.SKY, front);
+            helper.assertTrue(outside > 10, "daylight in front of the door: " + outside);
+            click(player, cell(helper, door, 1, 1, 2), false);
+            helper.assertTrue(level.getBlockEntity(anchor) instanceof Tent.Entity, "the anchor still draws it");
+            helper.runAfterDelay(10, () -> {
+                int inside = level.getBrightness(LightLayer.SKY, middle);
+                helper.assertTrue(inside > 5 && inside < outside, "some daylight through the open door: " + inside);
+                RifleTests.leave(helper, player);
+            });
+        });
     }
 
     @GameTest(template = "plot")

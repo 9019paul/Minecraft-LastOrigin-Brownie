@@ -7,6 +7,7 @@ import dev.lastorigin.brownie.BoundEquipment;
 import dev.lastorigin.brownie.RifleAmmo;
 import dev.lastorigin.brownie.SleepingBag;
 import dev.lastorigin.brownie.T2Brownie;
+import dev.lastorigin.brownie.Tent;
 import java.io.IOException;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,6 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -25,11 +25,12 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -77,8 +78,7 @@ public final class BrownieClient {
     public BrownieClient(IEventBus modBus) {
         modBus.addListener(this::keys);
         modBus.addListener(this::resources);
-        modBus.addListener((ModelEvent.RegisterGeometryLoaders event) -> event.register(
-            ResourceLocation.fromNamespaceAndPath(T2Brownie.MOD_ID, "tent"), TentModel.LOADER));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(Tent.ENTITY.get(), TentRenderer::new));
         modBus.addListener(new BrownieHud(() -> enabled && model != null, this::reloadProgress, reloadKey::getTranslatedKeyMessage)::register);
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::attack);
@@ -87,6 +87,11 @@ public final class BrownieClient {
         NeoForge.EVENT_BUS.addListener(this::openInventory);
         NeoForge.EVENT_BUS.addListener(this::onKey);
         NeoForge.EVENT_BUS.addListener(this::onMouse);
+        // The roof of the tent is hidden above the ceiling, so an outline would hang in the air.
+        NeoForge.EVENT_BUS.addListener((RenderHighlightEvent.Block event) -> {
+            var state = event.getCamera().getEntity().level().getBlockState(event.getTarget().getBlockPos());
+            if (state.getBlock() instanceof Tent && Tent.cell(state).y() == 2) event.setCanceled(true);
+        });
     }
 
     private void openInventory(ScreenEvent.Opening event) {

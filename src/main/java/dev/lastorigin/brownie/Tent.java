@@ -1,0 +1,245 @@
+package dev.lastorigin.brownie;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/**
+ * The army tent: 56 blocks of cloth around a room of 4 by 4 that stays ordinary free space. A block knows its own cell and
+ * the side of the door, which is enough to find all the others, so nothing else is stored. Losing one block folds the whole
+ * tent. Only the anchor drops the item, which makes it exactly one.
+ */
+public final class Tent extends Block {
+    /** A cell seen with the door towards +z. The middle of the floor is the corner shared by the cells -1 and 0. */
+    public record Cell(int x, int y, int z) {
+        BlockPos at(BlockPos middle, Direction facing) {
+            return switch (facing) {
+                case WEST -> middle.offset(-z - 1, y, x);
+                case NORTH -> middle.offset(-x - 1, y, -z - 1);
+                case EAST -> middle.offset(z, y, -x - 1);
+                default -> middle.offset(x, y, z);
+            };
+        }
+
+        /** Whether this piece changes with the door: the front below the roof and the roof edge that holds the roll. */
+        public boolean door() {
+            return x >= -2 && x < 2 && z == (y < 2 ? 2 : 1);
+        }
+    }
+
+    /** The cells of cloth, numbered as in PART, and the free cells inside. */
+    public static final List<Cell> CELLS, ROOM;
+
+    static {
+        List<Cell> cells = new ArrayList<>(), room = new ArrayList<>();
+        for (int y = 0; y < 3; y++) {
+            for (int z = -3; z < 3; z++) {
+                for (int x = -3; x < 3; x++) {
+                    boolean inside = x >= -2 && x < 2 && z >= -2 && z < 2;
+                    // The roof only covers the room. Beside it the walls have already closed in.
+                    if (y < 2) (inside ? room : cells).add(new Cell(x, y, z));
+                    else if (inside) cells.add(new Cell(x, y, z));
+                }
+            }
+        }
+        CELLS = List.copyOf(cells);
+        ROOM = List.copyOf(room);
+    }
+
+    /** On the ground in the doorway. */
+    static final Cell ANCHOR = new Cell(0, 0, 2);
+    public static final IntegerProperty PART = IntegerProperty.create("part", 0, CELLS.size() - 1);
+    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
+    private static final int REMOVE = UPDATE_ALL | UPDATE_SUPPRESS_DROPS;
+
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(T2Brownie.MOD_ID);
+    static final DeferredBlock<Tent> BLOCK = BLOCKS.registerBlock("tent", Tent::new,
+        Properties.of().mapColor(MapColor.COLOR_GREEN).sound(SoundType.WOOL).strength(.8F).noOcclusion().forceSolidOn()
+            .isValidSpawn(Blocks::never).pushReaction(PushReaction.BLOCK));
+    static final DeferredItem<Item> ITEM = T2Brownie.ITEMS.register("tent",
+        () -> new TentItem(BLOCK.get(), new Item.Properties().stacksTo(1)));
+
+    private final VoxelShape[] shapes = new VoxelShape[CELLS.size() * 8];
+
+    private Tent(Properties properties) {
+        super(properties);
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.SOUTH).setValue(OPEN, false));
+    }
+
+    static void register(IEventBus bus) {
+        BLOCKS.register(bus);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(PART, FACING, OPEN);
+    }
+
+    static Cell cell(BlockState state) {
+        return CELLS.get(state.getValue(PART));
+    }
+
+    private static BlockPos middle(BlockPos pos, BlockState state) {
+        return pos.subtract(cell(state).at(BlockPos.ZERO, state.getValue(FACING)));
+    }
+
+    /** Whether the given piece of this very tent is still standing. */
+    private boolean stands(BlockGetter level, BlockPos middle, Direction facing, Cell cell) {
+        BlockState state = level.getBlockState(cell.at(middle, facing));
+        return state.is(this) && state.getValue(FACING) == facing && cell(state).equals(cell);
+    }
+
+    void pitch(Level level, BlockPos middle, Direction facing) {
+        // Grass inside would grow through the floor.
+        for (Cell cell : ROOM) level.setBlock(cell.at(middle, facing), Blocks.AIR.defaultBlockState(), UPDATE_ALL);
+        for (int i = 0; i < CELLS.size(); i++) {
+            level.setBlock(CELLS.get(i).at(middle, facing), defaultBlockState().setValue(FACING, facing).setValue(PART, i), UPDATE_ALL);
+        }
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!cell(state).door()) return InteractionResult.PASS;
+        if (level instanceof ServerLevel server) {
+            if (player.isSecondaryUseActive()) fold(server, middle(pos, state), state.getValue(FACING), player);
+            else turn(server, middle(pos, state), state.getValue(FACING), !state.getValue(OPEN));
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private void turn(ServerLevel level, BlockPos middle, Direction facing, boolean open) {
+        for (Cell cell : CELLS) {
+            BlockPos pos = cell.at(middle, facing);
+            if (cell.door() && stands(level, middle, facing, cell)) {
+                level.setBlock(pos, level.getBlockState(pos).setValue(OPEN, open), UPDATE_ALL);
+            }
+        }
+        level.playSound(null, ANCHOR.at(middle, facing), open ? SoundEvents.ARMOR_EQUIP_LEATHER.value() : SoundEvents.WOOL_PLACE,
+            SoundSource.BLOCKS, 1, .9F);
+    }
+
+    private void fold(ServerLevel level, BlockPos middle, Direction facing, Player player) {
+        if (!player.mayBuild() || !stands(level, middle, facing, ANCHOR)) return;
+        AABB room = AABB.encapsulatingFullBlocks(ROOM.getFirst().at(middle, facing), ROOM.getLast().at(middle, facing));
+        if (!level.getEntitiesOfClass(LivingEntity.class, room, someone -> !someone.isSpectator()).isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_occupied"), true);
+            return;
+        }
+        BlockPos anchor = ANCHOR.at(middle, facing);
+        level.setBlock(anchor, Blocks.AIR.defaultBlockState(), REMOVE);
+        level.playSound(null, anchor, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1, .8F);
+        ItemStack kit = new ItemStack(ITEM.get());
+        // Like a bucket, a creative player does not collect more of them. A full inventory leaves it at the player's feet.
+        if (!player.hasInfiniteMaterials() || !player.getInventory().contains(kit)) player.getInventory().placeItemBackInInventory(kit);
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        BlockPos middle = middle(pos, state);
+        if (!level.isClientSide && player.isCreative() && stands(level, middle, state.getValue(FACING), ANCHOR)) {
+            level.setBlock(ANCHOR.at(middle, state.getValue(FACING)), Blocks.AIR.defaultBlockState(), REMOVE);
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
+        super.onRemove(state, level, pos, next, moved);
+        // NeoForge takes a cancelled placement back block by block. That is not a loss.
+        if (next.is(this) || level.isClientSide || level.restoringBlockSnapshots) return;
+        BlockPos middle = middle(pos, state);
+        Direction facing = state.getValue(FACING);
+        for (Cell cell : CELLS) {
+            if (!stands(level, middle, facing, cell)) continue;
+            if (cell.equals(ANCHOR)) level.destroyBlock(cell.at(middle, facing), true);
+            else level.setBlock(cell.at(middle, facing), Blocks.AIR.defaultBlockState(), REMOVE);
+        }
+    }
+
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType type) {
+        return shape(state).isEmpty();
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return shape(state);
+    }
+
+    private VoxelShape shape(BlockState state) {
+        int key = (state.getValue(PART) * 4 + state.getValue(FACING).get2DDataValue()) * 2 + (state.getValue(OPEN) ? 1 : 0);
+        if (shapes[key] == null) shapes[key] = shape(cell(state), state.getValue(FACING), state.getValue(OPEN));
+        return shapes[key];
+    }
+
+    /** Upright walls and a stepped roof that follow the cloth, in blocks around the middle of the floor. */
+    private static VoxelShape shape(Cell cell, Direction facing, boolean open) {
+        VoxelShape shape = Shapes.empty();
+        if (cell.y == 2) {
+            for (double x = cell.x; x < cell.x + 1; x += .5) {
+                for (double z = cell.z; z < cell.z + 1; z += .5) {
+                    double edge = Math.max(Math.abs(x + .25), Math.abs(z + .25));
+                    double low = edge > 1.5 ? 2 : edge > 1 ? 2.3 : edge > .5 ? 2.6 : 2.8, high = edge > 1.5 ? 2.3 : edge > 1 ? 2.62 : edge > .5 ? 2.85 : 2.97;
+                    shape = Shapes.or(shape, cut(cell, facing, x, low, z, x + .5, high, z + .5));
+                }
+            }
+            return shape.optimize();
+        }
+        double in = cell.y == 0 ? 2.55 : 2.05, out = cell.y == 0 ? 2.92 : 2.6, gap = cell.y == 0 ? 1.2 : 1;
+        int y = cell.y;
+        shape = Shapes.or(cut(cell, facing, -out, y, -out, -in, y + 1, out), cut(cell, facing, in, y, -out, out, y + 1, out),
+            cut(cell, facing, -out, y, -out, out, y + 1, -in));
+        if (open) shape = Shapes.or(shape, cut(cell, facing, -out, y, in, -gap, y + 1, out), cut(cell, facing, gap, y, in, out, y + 1, out));
+        else shape = Shapes.or(shape, cut(cell, facing, -out, y, in, out, y + 1, out));
+        return shape.optimize();
+    }
+
+    /** The part of a box that lies in this cell, turned with the tent. */
+    private static VoxelShape cut(Cell cell, Direction facing, double x0, double y0, double z0, double x1, double y1, double z1) {
+        double a = Math.max(0, x0 - cell.x), b = Math.min(1, x1 - cell.x), c = Math.max(0, z0 - cell.z), d = Math.min(1, z1 - cell.z);
+        if (b - a < 1e-6 || d - c < 1e-6) return Shapes.empty();
+        y0 -= cell.y;
+        y1 -= cell.y;
+        return switch (facing) {
+            case WEST -> Shapes.box(1 - d, y0, a, 1 - c, y1, b);
+            case NORTH -> Shapes.box(1 - b, y0, 1 - d, 1 - a, y1, 1 - c);
+            case EAST -> Shapes.box(c, y0, 1 - b, d, y1, 1 - a);
+            default -> Shapes.box(a, y0, c, b, y1, d);
+        };
+    }
+}

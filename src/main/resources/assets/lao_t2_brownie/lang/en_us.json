@@ -46,5 +46,11 @@
   "item.lao_t2_brownie.ghillie_hood": "Ghillie Hood",
   "item.lao_t2_brownie.ghillie_cape": "Ghillie Cape",
   "block.lao_t2_brownie.sleeping_bag": "Military Sleeping Bag",
-  "message.lao_t2_brownie.spawn_lost": "Your sleeping bag is gone, so your respawn point was cleared"
+  "message.lao_t2_brownie.spawn_lost": "Your sleeping bag is gone, so your respawn point was cleared",
+  "block.lao_t2_brownie.tent": "Army Tent",
+  "message.lao_t2_brownie.tent_blocked": "The tent does not fit here. In the way: %s (%s)",
+  "message.lao_t2_brownie.tent_ground": "The tent does not fit here. The ground is uneven (%s)",
+  "message.lao_t2_brownie.tent_someone": "The tent does not fit here. Someone is standing where the walls go",
+  "message.lao_t2_brownie.tent_border": "The tent cannot be pitched here",
+  "message.lao_t2_brownie.tent_occupied": "Someone is inside the tent"
 }

@@ -19,6 +19,7 @@ public final class T2Brownie {
     public T2Brownie(IEventBus modBus) {
         Ghillie.register(modBus);
         SleepingBag.register(modBus);
+        Tent.register(modBus);
         ITEMS.register(modBus);
         BoundEquipment.register(modBus);
         RifleAmmo.register(modBus);
@@ -35,6 +36,7 @@ public final class T2Brownie {
             event.accept(Ghillie.CAPE);
         } else if (event.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             event.accept(SleepingBag.ITEM);
+            event.accept(Tent.ITEM);
         }
     }
 }

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "item": "minecraft:leather"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    },
+    "W": {
+      "tag": "minecraft:wool"
+    }
+  },
+  "pattern": [
+    "LWL",
+    "WWW",
+    "S S"
+  ],
+  "result": {
+    "count": 1,
+    "id": "lao_t2_brownie:tent"
+  }
+}

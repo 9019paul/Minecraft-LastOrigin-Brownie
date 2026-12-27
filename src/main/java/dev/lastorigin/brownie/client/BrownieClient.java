@@ -15,6 +15,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -25,6 +26,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
@@ -75,6 +77,8 @@ public final class BrownieClient {
     public BrownieClient(IEventBus modBus) {
         modBus.addListener(this::keys);
         modBus.addListener(this::resources);
+        modBus.addListener((ModelEvent.RegisterGeometryLoaders event) -> event.register(
+            ResourceLocation.fromNamespaceAndPath(T2Brownie.MOD_ID, "tent"), TentModel.LOADER));
         modBus.addListener(new BrownieHud(() -> enabled && model != null, this::reloadProgress, reloadKey::getTranslatedKeyMessage)::register);
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::attack);

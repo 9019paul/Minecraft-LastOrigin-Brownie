@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "conditions": [
+            {
+              "block": "lao_t2_brownie:tent",
+              "condition": "minecraft:block_state_property",
+              "properties": {
+                "part": "17"
+              }
+            }
+          ],
+          "name": "lao_t2_brownie:tent"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "lao_t2_brownie:blocks/tent"
+}

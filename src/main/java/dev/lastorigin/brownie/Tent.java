@@ -6,7 +6,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -233,7 +235,7 @@ public final class Tent extends Block implements EntityBlock {
             if (!cell.door()) {
                 if (player.mayBuild()) TentFitting.fit(server, player, middle, facing);
             } else if (player.isSecondaryUseActive()) {
-                fold(server, middle, facing, player);
+                fold(server, middle, facing, (ServerPlayer) player);
             } else {
                 turn(server, middle, facing, !state.getValue(OPEN));
             }
@@ -252,7 +254,7 @@ public final class Tent extends Block implements EntityBlock {
             SoundSource.BLOCKS, 1, .9F);
     }
 
-    private void fold(ServerLevel level, BlockPos middle, Direction facing, Player player) {
+    private void fold(ServerLevel level, BlockPos middle, Direction facing, ServerPlayer player) {
         if (!player.mayBuild() || !stands(level, middle, facing, ANCHOR)) return;
         AABB room = AABB.encapsulatingFullBlocks(ROOM.getFirst().at(middle, facing), ROOM.getLast().at(middle, facing));
         if (!level.getEntitiesOfClass(LivingEntity.class, room, someone -> !someone.isSpectator() && !(someone instanceof ArmorStand)).isEmpty()) {
@@ -268,13 +270,24 @@ public final class Tent extends Block implements EntityBlock {
             player.displayClientMessage(problem != null ? problem : Component.translatable("message.lao_t2_brownie.tent_unpackable"), true);
             return;
         }
+        boolean home = player.getRespawnPosition() != null;
         furniture.forEach(fitting -> fitting.take(level, middle, facing));
+        home &= player.getRespawnPosition() == null;
         BlockPos anchor = ANCHOR.at(middle, facing);
         level.setBlock(anchor, Blocks.AIR.defaultBlockState(), REMOVE);
         level.playSound(null, anchor, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1, .8F);
-        if (!furniture.isEmpty()) player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_packed", TentFitting.labels(furniture)), true);
+        // Someone who loses the respawn point reads in the chat that the camp is packed up. Both lines would cover each other.
+        if (!furniture.isEmpty() && !home) player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_packed", TentFitting.labels(furniture)), true);
         // Like a bucket, a creative player does not collect more of them. A full inventory leaves it at the player's feet.
         if (!player.hasInfiniteMaterials() || !player.getInventory().contains(kit)) player.getInventory().placeItemBackInInventory(kit);
+        if (!furniture.isEmpty()) saveBag(level.getServer());
+    }
+
+    // The game writes the ground within seconds but what players carry only every five minutes. A crash in between would take the
+    // whole camp. In single player the bag is part of the world file, so that needs the same save as those every five minutes.
+    private static void saveBag(MinecraftServer server) {
+        if (server.isSingleplayer()) server.saveEverything(true, false, false);
+        else server.getPlayerList().saveAll();
     }
 
     @Override

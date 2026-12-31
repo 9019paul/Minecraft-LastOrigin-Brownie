@@ -47,6 +47,7 @@
   "item.lao_t2_brownie.ghillie_cape": "Ghillie Cape",
   "block.lao_t2_brownie.sleeping_bag": "Military Sleeping Bag",
   "message.lao_t2_brownie.spawn_lost": "Your sleeping bag is gone, so your respawn point was cleared",
+  "message.lao_t2_brownie.spawn_packed": "The camp is packed up and no longer your respawn point. Pitch it and sleep to set a new one",
   "block.lao_t2_brownie.tent": "Army Tent",
   "message.lao_t2_brownie.tent_blocked": "The tent does not fit here. In the way: %s (%s)",
   "message.lao_t2_brownie.tent_ground": "The tent does not fit here. The ground is uneven (%s)",

@@ -68,7 +68,7 @@ public final class TentPackTests {
     private static final Direction NORTH = Direction.NORTH;
 
     /** A pitched tent with these pieces and a player in front of it with empty hands. */
-    private static ServerPlayer furnished(GameTestHelper helper, List<Item> items) {
+    static ServerPlayer furnished(GameTestHelper helper, List<Item> items) {
         var player = TentFittingTests.inTent(helper, NORTH);
         TentFittingTests.carry(player, items);
         TentFittingTests.fit(helper, player, NORTH);
@@ -77,7 +77,7 @@ public final class TentPackTests {
     }
 
     /** Sneaks and clicks the front from outside. Returns the tent the player holds then. */
-    private static ItemStack fold(GameTestHelper helper, ServerPlayer player, Direction door) {
+    static ItemStack fold(GameTestHelper helper, ServerPlayer player, Direction door) {
         player.getInventory().clearContent();
         player.getInventory().selected = 0;
         player.moveTo(Vec3.atBottomCenterOf(TentTests.cell(helper, door, 0, 0, 5)));
@@ -85,7 +85,7 @@ public final class TentPackTests {
         return player.getMainHandItem();
     }
 
-    private static List<ItemStack> dropped(GameTestHelper helper) {
+    static List<ItemStack> dropped(GameTestHelper helper) {
         return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(TentTests.MIDDLE)).inflate(9)).stream().map(ItemEntity::getItem).toList();
     }
 
@@ -110,12 +110,12 @@ public final class TentPackTests {
     }
 
     /** Through the save file and back. */
-    private static ItemStack reloaded(GameTestHelper helper, ItemStack stack) {
+    static ItemStack reloaded(GameTestHelper helper, ItemStack stack) {
         var registries = helper.getLevel().registryAccess();
         return ItemStack.parseOptional(registries, (CompoundTag) stack.save(registries));
     }
 
-    private static boolean pitch(GameTestHelper helper, ServerPlayer player, ItemStack kit, Direction door) {
+    static boolean pitch(GameTestHelper helper, ServerPlayer player, ItemStack kit, Direction door) {
         player.getInventory().clearContent();
         player.setItemInHand(InteractionHand.MAIN_HAND, kit);
         return TentTests.pitch(helper, player, door, 0);
@@ -204,11 +204,11 @@ public final class TentPackTests {
         TentFittingTests.done(helper, player, Direction.EAST);
     }
 
-    private static ChestBlockEntity chest(GameTestHelper helper, Direction door) {
+    static ChestBlockEntity chest(GameTestHelper helper, Direction door) {
         return (ChestBlockEntity) helper.getLevel().getBlockEntity(TentTests.cell(helper, door, 1, 0, -2));
     }
 
-    private static AbstractFurnaceBlockEntity furnace(GameTestHelper helper, Direction door) {
+    static AbstractFurnaceBlockEntity furnace(GameTestHelper helper, Direction door) {
         return (AbstractFurnaceBlockEntity) helper.getLevel().getBlockEntity(TentTests.cell(helper, door, 1, 0, 0));
     }
 
@@ -217,7 +217,7 @@ public final class TentPackTests {
     }
 
     /** Something with everything an item can carry. */
-    private static ItemStack special(GameTestHelper helper, Item item, int number) {
+    static ItemStack special(GameTestHelper helper, Item item, int number) {
         ItemStack stack = new ItemStack(item);
         if (stack.isDamageableItem()) stack.setDamageValue(number + 1);
         else stack.setCount(Math.min(stack.getMaxStackSize(), number * 2 + 1));
@@ -226,10 +226,10 @@ public final class TentPackTests {
         return stack;
     }
 
-    private static final List<EquipmentSlot> WORN = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND);
+    static final List<EquipmentSlot> WORN = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND);
 
     /** Every slot of the furniture, 27 of the chest, 3 of the furnace and 6 of the stand. */
-    private static List<ItemStack> contents(GameTestHelper helper, Direction door) {
+    static List<ItemStack> contents(GameTestHelper helper, Direction door) {
         List<ItemStack> all = new ArrayList<>();
         for (int i = 0; i < 27; i++) all.add(chest(helper, door).getItem(i).copy());
         for (int i = 0; i < 3; i++) all.add(furnace(helper, door).getItem(i).copy());
@@ -238,7 +238,7 @@ public final class TentPackTests {
     }
 
     /** Puts something else into every slot. */
-    private static List<ItemStack> fill(GameTestHelper helper, Direction door) {
+    static List<ItemStack> fill(GameTestHelper helper, Direction door) {
         var items = List.of(Items.DIAMOND_PICKAXE, Items.BREAD, Items.POTION, Items.ENDER_PEARL, Ghillie.CAPE.get(), Items.WRITTEN_BOOK, Items.SHULKER_BOX);
         for (int i = 0; i < 27; i++) if (i % 5 != 3) chest(helper, door).setItem(i, special(helper, items.get(i % items.size()), i));
         // Nothing that melts or burns, so that the furnace stays as it is.
@@ -248,7 +248,7 @@ public final class TentPackTests {
         return contents(helper, door);
     }
 
-    private static boolean same(List<ItemStack> a, List<ItemStack> b) {
+    static boolean same(List<ItemStack> a, List<ItemStack> b) {
         return ItemStack.listMatches(a, b);
     }
 

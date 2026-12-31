@@ -86,12 +86,17 @@ public final class SleepingBag extends BedBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moved) {
         super.onRemove(state, level, pos, next, moved);
         if (next.is(this) || state.getValue(PART) != BedPart.HEAD || !(level instanceof ServerLevel server)) return;
-        for (ServerPlayer player : server.getServer().getPlayerList().getPlayers()) {
+        clearSpawn(server, pos, Component.translatable("message.lao_t2_brownie.spawn_lost"));
+    }
+
+    /** Takes the respawn point back from everyone who slept with their head here, and tells them. */
+    static void clearSpawn(ServerLevel level, BlockPos head, Component message) {
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             // A point set by command does not depend on the bag.
-            if (pos.equals(player.getRespawnPosition()) && level.dimension() == player.getRespawnDimension()
+            if (head.equals(player.getRespawnPosition()) && level.dimension() == player.getRespawnDimension()
                     && !player.isRespawnForced()) {
                 player.setRespawnPosition(Level.OVERWORLD, null, 0, false, false);
-                player.sendSystemMessage(Component.translatable("message.lao_t2_brownie.spawn_lost"));
+                player.sendSystemMessage(message);
             }
         }
     }

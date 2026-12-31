@@ -47,6 +47,7 @@
   "item.lao_t2_brownie.ghillie_cape": "길리 도롱이",
   "block.lao_t2_brownie.sleeping_bag": "군용 침낭",
   "message.lao_t2_brownie.spawn_lost": "침낭이 사라져 부활 지점이 해제되었습니다",
+  "message.lao_t2_brownie.spawn_packed": "거점을 철수해 부활 지점이 해제되었습니다. 다시 펴고 자면 새로 정해집니다",
   "block.lao_t2_brownie.tent": "군용 텐트",
   "message.lao_t2_brownie.tent_blocked": "텐트를 펼 수 없습니다. 자리를 막은 블록: %s (%s)",
   "message.lao_t2_brownie.tent_ground": "텐트를 펼 수 없습니다. 바닥이 고르지 않습니다 (%s)",

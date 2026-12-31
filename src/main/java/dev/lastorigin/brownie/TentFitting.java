@@ -280,6 +280,7 @@ enum TentFitting implements StringRepresentable {
             stand(level, middle, facing).discard();
             return;
         }
+        if (this == BAG) SleepingBag.clearSpawn(level, cells.getLast().at(middle, facing), Component.translatable("message.lao_t2_brownie.spawn_packed"));
         // The content is in the record now. A block that is taken away with content would drop it.
         Clearable.tryClear(level.getBlockEntity(cells.getFirst().at(middle, facing)));
         // The head of the bag first: the foot follows it and never drops anything.

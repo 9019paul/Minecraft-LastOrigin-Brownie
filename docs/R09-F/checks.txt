@@ -1,0 +1,18 @@
+GAMETEST 72 passed (gradlew runGameTestServer), 8 of them new for the respawn point and the whole tent
+GAMETEST slept in the tent with the door to every side: respawns inside with the door lowered and open, cleared by folding, not set by pitching
+GAMETEST a bed elsewhere, another dimension, a point set by command stay; a guest who slept here is told; nobody is folded in while asleep
+GAMETEST torn cloth leaves the bag and its respawn point
+GAMETEST the bag of the player is on the disk right after folding
+GAMETEST 3 x 1000 random steps of everything a player can do with two tents, every item counted after each step: nothing lost, nothing doubled
+GAMETEST an explosion in a full tent: every item and one tent left, only the stand itself is gone as in vanilla
+ONCE 60 other orders, 30000 random steps: nothing lost, nothing doubled
+CLIENT OK five camps: pitched to every side, slept by clicking the bag, killed, respawned in the tent, folded, content compared each time
+CLIENT OK three times far away until the ground was unloaded, twice saved and loaded: everything the same
+CLIENT OK killed on the way with the tent in the bag: back at the start of the world, tent picked up, everything in it
+CLIENT OK creative and survival mode, full bag
+CLIENT BUG before the fix: folded, killed after 13 seconds: tent, furniture and content gone
+CLIENT OK after the fix: folded, killed after 13 seconds: everything in the bag, nothing outside
+CLIENT NOTE pitched, killed after 13 seconds: the tent is outside and in the bag, as with any vanilla block
+CLIENT TIME saving when folding, normal terrain, view distance 12: 8 to 27 ms
+CLIENT OK looks: respawned in the tent, one line in the chat after folding
+CLIENT COMPLETE

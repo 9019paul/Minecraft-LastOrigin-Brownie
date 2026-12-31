@@ -37,7 +37,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(T2Brownie.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class SleepingBagTests {
-    private static final String NIGHT = "night";
+    static final String NIGHT = "night";
     // The foot goes here and the head one block further, away from the player.
     private static final BlockPos FOOT = new BlockPos(4, 2, 4), HEAD = FOOT.south();
 
@@ -80,7 +80,7 @@ public final class SleepingBagTests {
         helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(HEAD)).inflate(4)).forEach(ItemEntity::discard);
     }
 
-    private static DimensionTransition respawn(ServerPlayer player) {
+    static DimensionTransition respawn(ServerPlayer player) {
         return player.findRespawnPositionAndUseSpawnBlock(false, DimensionTransition.DO_NOTHING);
     }
 

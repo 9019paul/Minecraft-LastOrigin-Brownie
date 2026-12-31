@@ -1,0 +1,22 @@
+GAMETEST 64 passed (gradlew runGameTestServer), 15 of them for folding with furniture and content
+GAMETEST 31 different stacks with names, enchantments, damage and counts in chest, furnace and stand: every slot the same after four folds to every side, saved, loaded and sent to a client in between
+GAMETEST nothing dropped and nothing extra when folding and pitching, a broken chest gives its content once
+GAMETEST furnace stopped at the second of three, folded for 60 ticks, goes on with the same fire and progress, three ingots from one piece of coal
+GAMETEST a furnace without fuel works after pitching, experience comes out once
+GAMETEST an unopened loot chest is filled when folding and not rolled again
+GAMETEST a tent, a furnished tent, a filled shulker box or a bundle with a tent in chest, furnace or stand keeps the tent up; an empty box and a plain bundle do not
+GAMETEST a filled tent does not go into a shulker box by hand or hopper, nor into a bundle; an empty or only furnished one does
+GAMETEST destroyed by cactus, lava and explosion: every stack and six plain pieces once, also when hit twice
+GAMETEST too much text in books and 200 items in one slot: nothing changed; the largest tent that folds reaches the client
+GAMETEST 74 kinds of damaged records refused, a record of version 1 works
+GAMETEST placement cancelled by another mod: nothing appears, content stays in the tent; a refused stand and its armor go to the player
+CLIENT OK ghillie hung up, sword, bread, iron and coal put in by hand, furnace burning
+CLIENT OK a filled shulker box in the chest: refused with a message
+CLIENT OK folded with everything, nothing on the ground
+CLIENT OK the same after saving and loading the world, no burning time passed in the tent
+CLIENT OK pitched with the door to the west, content compared slot by slot, furnace goes on
+CLIENT OK tent item destroyed by a cactus: all furniture and content on the ground
+CLIENT OK folded, saved, killed: one tent in the bag and nothing outside, everything in it
+CLIENT OK pitched, saved, killed: the tent stands with everything, none in the bag
+CLIENT NOTE killed before the game had saved: world and inventory can disagree, as in vanilla
+CLIENT COMPLETE

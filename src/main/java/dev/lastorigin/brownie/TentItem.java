@@ -4,15 +4,19 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,8 +38,26 @@ final class TentItem extends BlockItem {
         TentPack.read(kit, context.registries()).ifPresentOrElse(furniture -> {
             if (furniture.isEmpty()) return;
             lines.add(Component.translatable("tooltip.lao_t2_brownie.tent").withStyle(ChatFormatting.GRAY));
-            for (TentPack.Piece piece : furniture) lines.add(Component.literal(" ").append(piece.fitting().label()).withStyle(ChatFormatting.GRAY));
+            for (TentPack.Piece piece : furniture) {
+                int items = piece.item().getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream().mapToInt(ItemStack::getCount).sum();
+                Component label = piece.fitting().label();
+                lines.add(Component.literal(" ").append(items == 0 ? label : Component.translatable("tooltip.lao_t2_brownie.tent_filled", label, items)).withStyle(ChatFormatting.GRAY));
+            }
         }, () -> lines.add(Component.translatable("tooltip.lao_t2_brownie.tent_unreadable").withStyle(ChatFormatting.RED)));
+    }
+
+    // The same rules as for a shulker box: not inside another one, and what it holds falls out when it is destroyed.
+    @Override
+    public boolean canFitInsideContainerItems(ItemStack kit) {
+        return !TentPack.filled(kit);
+    }
+
+    @Override
+    public void onDestroyed(ItemEntity dropped) {
+        ItemStack kit = dropped.getItem();
+        var furniture = TentPack.read(kit, dropped.registryAccess()).orElse(List.of());
+        kit.remove(TentPack.FURNITURE.get());
+        ItemUtils.onContainerDestroyed(dropped, furniture.stream().flatMap(TentFitting::loose).toList());
     }
 
     @Override

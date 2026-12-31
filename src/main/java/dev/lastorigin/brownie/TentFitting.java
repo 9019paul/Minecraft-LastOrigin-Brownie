@@ -4,9 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -14,6 +17,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntityType;
@@ -25,6 +29,9 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
@@ -50,6 +57,12 @@ enum TentFitting implements StringRepresentable {
     FURNACE(() -> Items.FURNACE, 90, new Tent.Cell(1, 0, 0)),
     /** An entity, two blocks high. Turned from its corner towards the middle of the room. */
     STAND(() -> Items.ARMOR_STAND, 135, new Tent.Cell(1, 0, 1), new Tent.Cell(1, 1, 1));
+
+    /** What the stand wears, in the order of its record. */
+    private static final List<EquipmentSlot> WORN = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
+        EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND);
+    /** The state of a furnace besides its items. */
+    private static final List<String> FIRE = List.of("BurnTime", "CookTime", "CookTimeTotal");
 
     private final Supplier<? extends Item> item;
     /** Degrees clockwise from the side of the door. */
@@ -131,17 +144,23 @@ enum TentFitting implements StringRepresentable {
             var stand = EntityType.ARMOR_STAND.create(level, EntityType.createDefaultStackConfig(level, stack, player), pos, MobSpawnType.SPAWN_EGG, true, true);
             if (stand == null) return false;
             stand.moveTo(stand.getX(), stand.getY(), stand.getZ(), facing.toYRot() + turn, 0);
+            var worn = stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+            for (int i = 0; i < Math.min(worn.getSlots(), WORN.size()); i++) stand.setItemSlot(WORN.get(i), worn.getStackInSlot(i));
             if (!level.addFreshEntity(stand)) return false;
             level.playSound(null, pos, SoundEvents.ARMOR_STAND_PLACE, SoundSource.BLOCKS, .75F, .8F);
             stand.gameEvent(GameEvent.ENTITY_PLACE, player);
         } else {
-            BlockState state = state(facing, turn);
+            // The game only corrects the light of a furnace when its fire starts or ends.
+            boolean lit = stack.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag().getInt(FIRE.getFirst()) > 0;
+            BlockState state = state(facing, turn).trySetValue(BlockStateProperties.LIT, lit);
             if (!level.setBlock(pos, state, Block.UPDATE_ALL)) return false;
             // A name or other data of the item stays with the block, as when it is placed by hand.
             BlockItem.updateCustomBlockEntityTag(level, player, pos, stack);
             var entity = level.getBlockEntity(pos);
             if (entity != null) {
                 entity.applyComponentsFromItemStack(stack);
+                // Read once more with the fuel in it, which gives the flame on the screen its size.
+                if (lit) entity.loadCustomOnly(entity.saveCustomOnly(level.registryAccess()), level.registryAccess());
                 entity.setChanged();
             }
             state.getBlock().setPlacedBy(level, pos, state, player, stack);
@@ -186,7 +205,14 @@ enum TentFitting implements StringRepresentable {
 
     /** Whether a folded piece can stand like this. Anything else is not a record of this tent. */
     boolean accepts(TentPack.Piece piece) {
-        return piece.cell().equals(cells.getFirst()) && piece.item().is(item.get()) && switch (this) {
+        int slots = switch (this) {
+            case CHEST -> 27;
+            case FURNACE -> 3;
+            case STAND -> WORN.size();
+            default -> 0;
+        };
+        return piece.cell().equals(cells.getFirst()) && piece.item().is(item.get())
+            && piece.item().getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).getSlots() <= slots && switch (this) {
             case STAND -> piece.turn() >= 0 && piece.turn() < 360;
             case CHEST, FURNACE -> piece.turn() == 0 || piece.turn() == 90 || piece.turn() == 180 || piece.turn() == 270;
             default -> piece.turn() == turn;
@@ -197,8 +223,8 @@ enum TentFitting implements StringRepresentable {
     static Component unready(ServerLevel level, List<TentFitting> fittings, BlockPos middle, Direction facing) {
         List<TentFitting> used = fittings.stream().filter(fitting -> fitting.used(level, middle, facing)).toList();
         if (!used.isEmpty()) return Component.translatable("message.lao_t2_brownie.tent_used", labels(used));
-        List<TentFitting> filled = fittings.stream().filter(fitting -> fitting.filled(level, middle, facing)).toList();
-        return filled.isEmpty() ? null : Component.translatable("message.lao_t2_brownie.tent_filled", labels(filled));
+        List<TentFitting> nested = fittings.stream().filter(fitting -> fitting.contents(level, middle, facing).stream().anyMatch(TentFitting::holds)).toList();
+        return nested.isEmpty() ? null : Component.translatable("message.lao_t2_brownie.tent_nested", labels(nested));
     }
 
     /** Whether somebody has it open. What lies on a crafting table goes back to its user anyway. */
@@ -208,18 +234,24 @@ enum TentFitting implements StringRepresentable {
             .anyMatch(slot -> slot.container == container || slot.container instanceof CompoundContainer both && both.contains(container));
     }
 
-    // Until the content can be packed as well (R09-D), it would be lost.
-    private boolean filled(ServerLevel level, BlockPos middle, Direction facing) {
-        if (this == STAND) {
-            ArmorStand stand = stand(level, middle, facing);
-            return List.of(EquipmentSlot.values()).stream().anyMatch(stand::hasItemInSlot);
-        }
-        return level.getBlockEntity(cells.getFirst().at(middle, facing)) instanceof Container container && !container.isEmpty();
+    /** Whether this item carries others itself. Tents in tents would grow without end, as shulker boxes in shulker boxes. */
+    private static boolean holds(ItemStack stack) {
+        return stack.is(Tent.ITEM) || stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream().findAny().isPresent()
+            || stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).itemCopyStream().anyMatch(TentFitting::holds);
+    }
+
+    /** The items in this piece, slot by slot. */
+    private List<ItemStack> contents(ServerLevel level, BlockPos middle, Direction facing) {
+        if (this == STAND) return WORN.stream().map(stand(level, middle, facing)::getItemBySlot).toList();
+        return level.getBlockEntity(cells.getFirst().at(middle, facing)) instanceof Container container
+            ? IntStream.range(0, container.getContainerSize()).mapToObj(container::getItem).toList() : List.of();
     }
 
     /** A standing piece as it goes into the folded tent. Nothing is changed yet. */
     TentPack.Piece pack(ServerLevel level, BlockPos middle, Direction facing) {
         ItemStack stack = new ItemStack(item.get());
+        List<ItemStack> contents = contents(level, middle, facing);
+        boolean empty = contents.stream().allMatch(ItemStack::isEmpty);
         float yaw = facing.toYRot() + turn;
         if (this == STAND) {
             ArmorStand stand = stand(level, middle, facing);
@@ -229,9 +261,16 @@ enum TentFitting implements StringRepresentable {
             BlockPos pos = cells.getFirst().at(middle, facing);
             var entity = level.getBlockEntity(pos);
             if (entity != null) stack.applyComponents(entity.collectComponents());
+            if (this == FURNACE && entity != null) {
+                CompoundTag all = entity.saveCustomOnly(level.registryAccess()), fire = new CompoundTag();
+                for (String key : FIRE) fire.putInt(key, all.getInt(key));
+                // The total time belongs to whatever lies in it: without it a furnace never finishes.
+                if (fire.getInt(FIRE.getFirst()) > 0 || !empty) BlockItem.setBlockEntityData(stack, entity.getType(), fire);
+            }
             BlockState state = level.getBlockState(pos);
             if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) yaw = state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot();
         }
+        if (!empty) stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents));
         return new TentPack.Piece(this, cells.getFirst(), Mth.positiveModulo(yaw - facing.toYRot(), 360), stack);
     }
 
@@ -241,14 +280,23 @@ enum TentFitting implements StringRepresentable {
             stand(level, middle, facing).discard();
             return;
         }
+        // The content is in the record now. A block that is taken away with content would drop it.
+        Clearable.tryClear(level.getBlockEntity(cells.getFirst().at(middle, facing)));
         // The head of the bag first: the foot follows it and never drops anything.
         for (Tent.Cell cell : cells.reversed()) level.setBlock(cell.at(middle, facing), Blocks.AIR.defaultBlockState(), Tent.REMOVE);
+    }
+
+    /** A folded piece as separate ordinary items: itself and what was in it. */
+    static Stream<ItemStack> loose(TentPack.Piece piece) {
+        ItemStack plain = new ItemStack(piece.item().getItem());
+        plain.set(DataComponents.CUSTOM_NAME, piece.item().get(DataComponents.CUSTOM_NAME));
+        return Stream.concat(Stream.of(plain), piece.item().getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream());
     }
 
     /** Sets up what came with the tent. A piece that is refused goes to the player instead. */
     static void unpack(ServerLevel level, Player player, List<TentPack.Piece> pieces, BlockPos middle, Direction facing) {
         for (TentPack.Piece piece : pieces) {
-            if (!piece.fitting().place(level, player, piece.item(), middle, facing, piece.turn())) player.getInventory().placeItemBackInInventory(piece.item());
+            if (!piece.fitting().place(level, player, piece.item(), middle, facing, piece.turn())) loose(piece).forEach(player.getInventory()::placeItemBackInInventory);
         }
         tell(player, Component.translatable("message.lao_t2_brownie.tent_fitted", labels(pieces.stream().map(TentPack.Piece::fitting).toList())));
     }

@@ -117,7 +117,7 @@ class Mesh:
         """A round bar along x."""
         x0,y0,w,h=uv;ring=[2*math.pi*(i+.5)/n for i in range(n+1)];at=lambda c,t:(c[0],c[1]+r*math.sin(t),c[2]+r*math.cos(t));v=lambda t:y0+h*(.5-.5*math.sin(t))*.98
         for p,q in zip(ring,ring[1:]): s.quad(when,[at(a,p),at(b,p),at(b,q),at(a,q)],[(x0,v(p)),(x0+w,v(p)),(x0+w,v(q)),(x0,v(q))],False)
-        for c,flip,x in((a,True,x0+1),(b,False,x0+w-2)):
+        for c,flip,x in((a,False,x0+1),(b,True,x0+w-2)):
             pts=[at(c,t) for t in ring[:n]];pts=pts[::-1] if flip else pts;s.quad(when,pts,[(x,y0+4+i%3) for i in range(n)],False)
     def cord(s,when,a,b,t,uv):
         """A thin square bar between two points."""

@@ -83,6 +83,13 @@ final class BrownieModel {
         loadClips(resources, "animations/brownie_reload.animation.json");
     }
 
+    /** The cubes of one piece of clothing without the body, in the units of the model and with the feet at the origin. */
+    void drawClothes(EquipmentSlot slot, PoseStack stack, VertexConsumer buffer, int light) {
+        for (Bone bone : bones.values()) {
+            for (Face face : bone.clothes.getOrDefault(slot, List.of())) face.draw(stack.last(), buffer, light);
+        }
+    }
+
     // Clothing geometry repeats the names of the body bones and hangs its cubes on them.
     private void clothe(ResourceManager resources, String path, EquipmentSlot slot) throws IOException {
         JsonObject geometry = read(resources, path).getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();

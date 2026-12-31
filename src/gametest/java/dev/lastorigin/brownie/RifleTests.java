@@ -148,7 +148,8 @@ public final class RifleTests {
         leave(helper, player);
     }
 
-    @GameTest(template = "plot")
+    // Alone, because the dragon reaches into the plots beside it. They are swept clean as soon as their own test ends.
+    @GameTest(template = "plot", batch = "dragon")
     public static void hurtsEnderDragon(GameTestHelper helper) {
         var player = shooter(helper, GameType.SURVIVAL);
         var dragon = helper.spawnWithNoFreeWill(EntityType.ENDER_DRAGON, new Vec3(4.5, 2, 6.5));

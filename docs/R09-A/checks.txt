@@ -1,0 +1,15 @@
+GAMETEST 49 passed (gradlew runGameTestServer), 6 of them for the furniture
+GAMETEST all six go to their places with the door to every side, one item each, facing the passage, chest opens, passage stays free
+GAMETEST a second full set changes and uses nothing
+GAMETEST part of the furniture first and the rest later, a piece already in place counts, a broken piece can be fitted again
+GAMETEST a stone in any of the eight cells or an animal in the way: nothing placed, nothing used
+GAMETEST an obstacle in the place of something that is not carried does not matter
+GAMETEST not from outside, not with an item in either hand, not on the front, not in adventure mode, nothing used up in creative mode
+GAMETEST any single piece keeps the tent from folding, tearing the cloth leaves the furniture and one tent
+GAMETEST a named chest keeps its name, four pieces of armor hang on the stand and come off again
+CLIENT OK bag, chest and table first, then lantern, furnace and stand, by clicking the walls
+CLIENT OK ghillie hung up by hand, furnace and chest open, walked through the passage
+CLIENT OK folding refused, everything there after saving and loading
+CLIENT OK slept in the fitted bag and respawned in the tent
+CLIENT OK looks: ghillie on a stand, on a small stand, dark doorway from six angles
+CLIENT COMPLETE

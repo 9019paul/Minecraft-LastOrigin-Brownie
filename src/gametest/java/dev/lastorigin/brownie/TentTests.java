@@ -41,9 +41,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class TentTests {
     // The corner in the middle of the floor. The tent covers 1 to 6 either way.
-    private static final BlockPos MIDDLE = new BlockPos(4, 2, 4);
+    static final BlockPos MIDDLE = new BlockPos(4, 2, 4);
 
-    private static ServerPlayer camper(GameTestHelper helper) {
+    static ServerPlayer camper(GameTestHelper helper) {
         var player = RifleTests.shooter(helper, GameType.SURVIVAL);
         player.getInventory().clearContent();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Tent.ITEM.get()));
@@ -57,7 +57,7 @@ public final class TentTests {
     }
 
     /** Clicks the floor of the doorway on one side of its middle, as a right click does. */
-    private static boolean pitch(GameTestHelper helper, ServerPlayer player, Direction door, int side) {
+    static boolean pitch(GameTestHelper helper, ServerPlayer player, Direction door, int side) {
         stand(helper, player, door);
         BlockPos middle = helper.absolutePos(MIDDLE), front = new Tent.Cell(side, 0, 2).at(middle, door);
         Vec3 inward = Vec3.atLowerCornerOf(door.getCounterClockWise().getNormal()).scale(side < 0 ? .4 : -.4);
@@ -66,14 +66,14 @@ public final class TentTests {
         return player.getMainHandItem().isEmpty();
     }
 
-    private static void click(ServerPlayer player, BlockPos pos, boolean sneaking) {
+    static void click(ServerPlayer player, BlockPos pos, boolean sneaking) {
         player.setShiftKeyDown(sneaking);
         player.gameMode.useItemOn(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
             new BlockHitResult(pos.getCenter(), Direction.UP, pos, false));
         player.setShiftKeyDown(false);
     }
 
-    private static BlockPos cell(GameTestHelper helper, Direction door, int x, int y, int z) {
+    static BlockPos cell(GameTestHelper helper, Direction door, int x, int y, int z) {
         return new Tent.Cell(x, y, z).at(helper.absolutePos(MIDDLE), door);
     }
 
@@ -83,7 +83,7 @@ public final class TentTests {
         return all;
     }
 
-    private static long cloth(GameTestHelper helper) {
+    static long cloth(GameTestHelper helper) {
         return area(helper).stream().filter(state -> state.is(Tent.BLOCK.get())).count();
     }
 
@@ -92,7 +92,7 @@ public final class TentTests {
             e -> e.getItem().is(Tent.ITEM.get()));
     }
 
-    private static int takeDropped(GameTestHelper helper) {
+    static int takeDropped(GameTestHelper helper) {
         int count = kits(helper).stream().mapToInt(e -> e.getItem().getCount()).sum();
         kits(helper).forEach(ItemEntity::discard);
         return count;
@@ -102,7 +102,7 @@ public final class TentTests {
         return player.getInventory().countItem(Tent.ITEM.get());
     }
 
-    private static void give(ServerPlayer player) {
+    static void give(ServerPlayer player) {
         player.getInventory().clearContent();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Tent.ITEM.get()));
     }
@@ -296,8 +296,8 @@ public final class TentTests {
                 helper.assertTrue(Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, inward).canSurvive(level, pos.above()), "a torch holds on the wall at " + cell);
             }
         }
-        // Folding leaves what the player put inside.
-        BlockPos chest = cell(helper, door, 1, 0, -2);
+        // Folding leaves what the player put anywhere but in the places of the furniture.
+        BlockPos chest = cell(helper, door, 0, 0, -2);
         level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
         ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIAMOND, 5));
         click(player, cell(helper, door, 0, 1, 2), true);
@@ -361,7 +361,7 @@ public final class TentTests {
     }
 
     /** Looks from one point of the tent to another and right clicks. Returns whether a piece of the tent was in reach there. */
-    private static boolean use(GameTestHelper helper, ServerPlayer player, Direction door, Vec3 stand, Vec3 look) {
+    static boolean use(GameTestHelper helper, ServerPlayer player, Direction door, Vec3 stand, Vec3 look) {
         Vec3 middle = Vec3.atLowerCornerOf(helper.absolutePos(MIDDLE));
         float turn = (float) Math.toRadians(-door.toYRot());
         Vec3 feet = middle.add(stand.yRot(turn));

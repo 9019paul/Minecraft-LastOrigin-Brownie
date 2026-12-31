@@ -52,5 +52,12 @@
   "message.lao_t2_brownie.tent_ground": "The tent does not fit here. The ground is uneven (%s)",
   "message.lao_t2_brownie.tent_someone": "The tent does not fit here. Someone is standing where the walls go",
   "message.lao_t2_brownie.tent_border": "The tent cannot be pitched here",
-  "message.lao_t2_brownie.tent_occupied": "Someone is inside the tent"
+  "message.lao_t2_brownie.tent_occupied": "Someone is inside the tent",
+  "message.lao_t2_brownie.tent_fitted": "Put in place: %s",
+  "message.lao_t2_brownie.tent_fitted_partly": "Put in place: %s. Still missing: %s",
+  "message.lao_t2_brownie.tent_fit_none": "You carry nothing for the tent. Still missing: %s",
+  "message.lao_t2_brownie.tent_fit_full": "Everything is in its place",
+  "message.lao_t2_brownie.tent_fit_blocked": "The furniture does not fit. In the way: %s (%s)",
+  "message.lao_t2_brownie.tent_fit_someone": "The furniture does not fit. Someone is in the place of: %s",
+  "message.lao_t2_brownie.tent_furnished": "The tent cannot be folded with furniture inside: %s"
 }

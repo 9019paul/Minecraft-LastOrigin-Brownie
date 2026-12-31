@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -198,10 +199,22 @@ public final class Tent extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!cell(state).door()) return InteractionResult.PASS;
+        Cell cell = cell(state);
+        BlockPos middle = middle(pos, state);
+        Direction facing = state.getValue(FACING);
+        // The other walls take the furniture, from inside and with empty hands. Anything held is placed as usual.
+        boolean inside = ROOM.stream().anyMatch(free -> free.at(middle, facing).equals(player.blockPosition()));
+        if (!cell.door() && (cell.y == 2 || !inside || !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty())) {
+            return InteractionResult.PASS;
+        }
         if (level instanceof ServerLevel server) {
-            if (player.isSecondaryUseActive()) fold(server, middle(pos, state), state.getValue(FACING), player);
-            else turn(server, middle(pos, state), state.getValue(FACING), !state.getValue(OPEN));
+            if (!cell.door()) {
+                if (player.mayBuild()) TentFitting.fit(server, player, middle, facing);
+            } else if (player.isSecondaryUseActive()) {
+                fold(server, middle, facing, player);
+            } else {
+                turn(server, middle, facing, !state.getValue(OPEN));
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -219,8 +232,14 @@ public final class Tent extends Block implements EntityBlock {
 
     private void fold(ServerLevel level, BlockPos middle, Direction facing, Player player) {
         if (!player.mayBuild() || !stands(level, middle, facing, ANCHOR)) return;
+        // Until the furniture can be packed as well (R09-B), it would be left behind.
+        var furniture = TentFitting.standing(level, middle, facing);
+        if (!furniture.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_furnished", TentFitting.labels(furniture)), true);
+            return;
+        }
         AABB room = AABB.encapsulatingFullBlocks(ROOM.getFirst().at(middle, facing), ROOM.getLast().at(middle, facing));
-        if (!level.getEntitiesOfClass(LivingEntity.class, room, someone -> !someone.isSpectator()).isEmpty()) {
+        if (!level.getEntitiesOfClass(LivingEntity.class, room, someone -> !someone.isSpectator() && !(someone instanceof ArmorStand)).isEmpty()) {
             player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_occupied"), true);
             return;
         }

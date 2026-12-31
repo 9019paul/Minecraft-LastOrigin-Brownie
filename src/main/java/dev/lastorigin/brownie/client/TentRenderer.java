@@ -148,12 +148,15 @@ final class TentRenderer implements BlockEntityRenderer<Tent.Entity> {
         float lamp = level.getBrightness(LightLayer.BLOCK, new Tent.Cell(0, 1, 0).at(middle, facing)) / 15F;
         float glow = lamp * Mth.lerp(((ClientLevel) level).getSkyDarken(1), .95F, .1F);
         int packed = glow > 0 ? LightTexture.FULL_BRIGHT : LevelRenderer.getLightColor(level, new Tent.Cell(0, 1, 2).at(middle, facing));
-        // It leans back like the door and stays clear of the furniture and of the cloth above.
-        float[][] corners = {{-2.5F, .04F, 2.2F}, {2.5F, .04F, 2.2F}, {1.7F, 2.26F, 1.72F}, {-1.7F, 2.26F, 1.72F}};
-        for (float[] c : corners) {
-            float up = c[1] > 1 ? .45F : 1;
-            buffer.addVertex(pose, c[0], c[1], c[2]).setColor(.12F + glow * up, .12F + .72F * glow * up, .12F + .3F * glow * up, 1)
-                .setUv(cloth.getU(.5F), cloth.getV(.5F)).setLight(packed).setNormal(pose, 0, 0, 1);
+        // Height, distance and half width, in front of the furniture and behind the cloth.
+        float[][] rows = {{.04F, 2.35F, 2.55F}, {1.75F, 2.12F, 2.1F}, {2.26F, 1.74F, 1.7F}};
+        for (int i = 0; i < 2; i++) {
+            float[] low = rows[i], high = rows[i + 1];
+            for (float[] c : new float[][]{{-low[2], low[0], low[1]}, {low[2], low[0], low[1]}, {high[2], high[0], high[1]}, {-high[2], high[0], high[1]}}) {
+                float up = 1 - .25F * c[1];
+                buffer.addVertex(pose, c[0], c[1], c[2]).setColor(.12F + glow * up, .12F + .72F * glow * up, .12F + .3F * glow * up, 1)
+                    .setUv(cloth.getU(.5F), cloth.getV(.5F)).setLight(packed).setNormal(pose, 0, 0, 1);
+            }
         }
     }
 

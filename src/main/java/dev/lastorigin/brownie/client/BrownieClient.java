@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import dev.lastorigin.brownie.BrownieShot;
 import dev.lastorigin.brownie.BoundEquipment;
+import dev.lastorigin.brownie.Ghillie;
 import dev.lastorigin.brownie.RifleAmmo;
 import dev.lastorigin.brownie.SleepingBag;
 import dev.lastorigin.brownie.T2Brownie;
@@ -33,6 +34,7 @@ import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -78,6 +80,8 @@ public final class BrownieClient {
     public BrownieClient(IEventBus modBus) {
         modBus.addListener(this::keys);
         modBus.addListener(this::resources);
+        modBus.addListener((RegisterClientExtensionsEvent event) ->
+            event.registerItem(HungGhillie.extension(() -> model), Ghillie.HOOD, Ghillie.CAPE));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(Tent.ENTITY.get(), TentRenderer::new));
         modBus.addListener(new BrownieHud(() -> enabled && model != null, this::reloadProgress, reloadKey::getTranslatedKeyMessage)::register);
         NeoForge.EVENT_BUS.addListener(this::tick);

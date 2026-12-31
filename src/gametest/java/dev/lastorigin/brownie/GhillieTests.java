@@ -78,21 +78,22 @@ public final class GhillieTests {
         RifleTests.leave(helper, player);
     }
 
-    @GameTest(template = "plot", timeoutTicks = 200)
+    @GameTest(template = "plot", timeoutTicks = 300)
     public static void chasingMobsDoNotForget(GameTestHelper helper) {
         var player = RifleTests.shooter(helper, GameType.SURVIVAL);
         Vec3 spot = helper.absoluteVec(new Vec3(4.5, 2, .7));
         player.moveTo(spot.x, spot.y, spot.z, 0, 0);
         player.setShiftKeyDown(true);
         Mob chaser = stationaryCreeper(helper, 4.5);
-        helper.runAfterDelay(40, () -> {
+        // A mob looks around at random, about four times a second.
+        helper.runAfterDelay(100, () -> {
             helper.assertTrue(chaser.getTarget() == player, "noticed without the suit");
             wear(player, true, true);
         });
-        helper.runAfterDelay(80, () -> {
+        helper.runAfterDelay(140, () -> {
             helper.assertTrue(chaser.getTarget() == player, "still chasing after dressing up");
             Mob newcomer = stationaryCreeper(helper, 3.5);
-            helper.runAfterDelay(80, () -> {
+            helper.runAfterDelay(100, () -> {
                 helper.assertTrue(newcomer.getTarget() == null, "a newcomer does not notice the suit");
                 RifleTests.leave(helper, player);
             });

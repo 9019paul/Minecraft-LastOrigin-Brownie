@@ -59,5 +59,12 @@
   "message.lao_t2_brownie.tent_fit_full": "Everything is in its place",
   "message.lao_t2_brownie.tent_fit_blocked": "The furniture does not fit. In the way: %s (%s)",
   "message.lao_t2_brownie.tent_fit_someone": "The furniture does not fit. Someone is in the place of: %s",
-  "message.lao_t2_brownie.tent_furnished": "The tent cannot be folded with furniture inside: %s"
+  "message.lao_t2_brownie.tent_packed": "Folded with the furniture: %s",
+  "message.lao_t2_brownie.tent_filled": "Empty this before folding the tent: %s",
+  "message.lao_t2_brownie.tent_used": "Someone is using this, so the tent stays up: %s",
+  "message.lao_t2_brownie.tent_unpackable": "The furniture cannot be packed, so the tent stays up",
+  "message.lao_t2_brownie.tent_unreadable": "The furniture record in this tent cannot be read. Nothing was pitched and the item is unchanged",
+  "message.lao_t2_brownie.tent_furniture_someone": "The tent does not fit here. Someone is in the place of: %s",
+  "tooltip.lao_t2_brownie.tent": "Furniture inside:",
+  "tooltip.lao_t2_brownie.tent_unreadable": "Unreadable furniture record"
 }

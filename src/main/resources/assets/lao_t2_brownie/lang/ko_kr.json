@@ -59,5 +59,12 @@
   "message.lao_t2_brownie.tent_fit_full": "시설이 모두 제자리에 있습니다",
   "message.lao_t2_brownie.tent_fit_blocked": "시설을 놓을 수 없습니다. 자리를 막은 블록: %s (%s)",
   "message.lao_t2_brownie.tent_fit_someone": "시설을 놓을 수 없습니다. 누군가 있는 자리: %s",
-  "message.lao_t2_brownie.tent_furnished": "시설이 있어 텐트를 접을 수 없습니다: %s"
+  "message.lao_t2_brownie.tent_packed": "시설과 함께 텐트를 접었습니다: %s",
+  "message.lao_t2_brownie.tent_filled": "텐트를 접으려면 먼저 비워야 합니다: %s",
+  "message.lao_t2_brownie.tent_used": "누군가 쓰고 있어 텐트를 접을 수 없습니다: %s",
+  "message.lao_t2_brownie.tent_unpackable": "시설을 담을 수 없어 텐트를 접지 않았습니다",
+  "message.lao_t2_brownie.tent_unreadable": "텐트에 든 시설 기록을 읽을 수 없어 펴지 않았습니다. 아이템은 그대로 있습니다",
+  "message.lao_t2_brownie.tent_furniture_someone": "텐트를 펼 수 없습니다. 누군가 있는 시설 자리: %s",
+  "tooltip.lao_t2_brownie.tent": "들어 있는 시설:",
+  "tooltip.lao_t2_brownie.tent_unreadable": "시설 기록을 읽을 수 없음"
 }

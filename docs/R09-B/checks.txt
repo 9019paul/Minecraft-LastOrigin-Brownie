@@ -1,0 +1,22 @@
+GAMETEST 58 passed (gradlew runGameTestServer), 9 of them for folding with furniture
+GAMETEST all six pieces folded and pitched again five times, door to every side, same plan each time, saved and loaded in between
+GAMETEST nothing left behind, nothing dropped, one tent, no loose furniture items
+GAMETEST each piece alone; an emptied tent equals a new one; other blocks, a filled chest and a dressed stand in other places stay
+GAMETEST names of chest and stand, chest, furnace and stand turned another way
+GAMETEST an item in the chest, in each furnace slot or in any slot of the stand keeps the tent up, experience comes out of the furnace
+GAMETEST a chest, a furnace or a double chest opened by a second player keeps the tent up, the other half of a double chest stays with its content
+GAMETEST 67 kinds of damaged records: the game keeps the item, nothing is pitched, the undamaged one works
+GAMETEST placement cancelled by another mod: nothing appears, the tent keeps its furniture; a refused stand goes to the player
+GAMETEST someone in the place of a piece: not pitched; someone in the passage: pitched
+GAMETEST repeated clicks, tearing right after pitching, creative mode
+GAMETEST two bags lying across the places of one are not taken
+CLIENT OK something in the chest and on the stand: refused, both named
+CLIENT OK ghillie and bread taken out by hand
+CLIENT OK folded with six pieces, nothing on the ground
+CLIENT OK six pieces after saving and loading the world
+CLIENT OK a pig in the place of a piece: refused
+CLIENT OK pitched with the door to the west, all six in their places
+CLIENT OK folded again
+CLIENT OK an unreadable record stays in the item
+CLIENT OK looks: room before and after, tooltip with the list
+CLIENT COMPLETE

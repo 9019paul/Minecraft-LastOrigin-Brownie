@@ -101,7 +101,7 @@ public final class Tent extends Block implements EntityBlock {
     public static final IntegerProperty PART = IntegerProperty.create("part", 0, CELLS.size() - 1);
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
-    private static final int REMOVE = UPDATE_ALL | UPDATE_SUPPRESS_DROPS;
+    static final int REMOVE = UPDATE_ALL | UPDATE_SUPPRESS_DROPS;
 
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(T2Brownie.MOD_ID);
     static final DeferredBlock<Tent> BLOCK = BLOCKS.registerBlock("tent", Tent::new,
@@ -114,14 +114,23 @@ public final class Tent extends Block implements EntityBlock {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Entity>> ENTITY = ENTITIES.register("tent",
         () -> BlockEntityType.Builder.of(Entity::new, BLOCK.get()).build(null));
 
-    /** Stands at the anchor so that something draws the tent. It holds no data yet. */
+    /** Stands at the anchor so that something draws the tent. The furniture is in the world, so there is nothing to save. */
     public static final class Entity extends BlockEntity {
+        /** Sets up the furniture that came with the tent. Only waiting while the tent is being pitched. */
+        private Runnable furnish;
+
         Entity(BlockPos pos, BlockState state) {
             super(ENTITY.get(), pos, state);
         }
 
         public BlockPos middle() {
             return Tent.middle(getBlockPos(), getBlockState());
+        }
+
+        private void furnish() {
+            Runnable waiting = furnish;
+            furnish = null;
+            if (waiting != null) waiting.run();
         }
     }
 
@@ -135,6 +144,7 @@ public final class Tent extends Block implements EntityBlock {
     static void register(IEventBus bus) {
         BLOCKS.register(bus);
         ENTITIES.register(bus);
+        TentPack.register(bus);
         NeoForge.EVENT_BUS.addListener(Tent::keepMonstersOut);
     }
 
@@ -189,12 +199,24 @@ public final class Tent extends Block implements EntityBlock {
         return state.is(this) && state.getValue(FACING) == facing && cell(state).equals(cell);
     }
 
-    void pitch(Level level, BlockPos middle, Direction facing) {
+    void pitch(Level level, BlockPos middle, Direction facing, Runnable furnish) {
         // Grass inside would grow through the floor.
         for (Cell cell : ROOM) level.setBlock(cell.at(middle, facing), Blocks.AIR.defaultBlockState(), UPDATE_ALL);
         for (int i = 0; i < CELLS.size(); i++) {
             level.setBlock(CELLS.get(i).at(middle, facing), defaultBlockState().setValue(FACING, facing).setValue(PART, i), UPDATE_ALL);
         }
+        if (level.getBlockEntity(ANCHOR.at(middle, facing)) instanceof Entity tent) {
+            tent.furnish = furnish;
+            // While an item is used, another mod may still take the blocks back. See onPlace.
+            if (!level.captureBlockSnapshots) tent.furnish();
+        }
+    }
+
+    // NeoForge calls this once the placement is final. Furniture set up any earlier would stay behind when it is cancelled.
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState previous, boolean moved) {
+        super.onPlace(state, level, pos, previous, moved);
+        if (level.getBlockEntity(pos) instanceof Entity tent) tent.furnish();
     }
 
     @Override
@@ -232,21 +254,25 @@ public final class Tent extends Block implements EntityBlock {
 
     private void fold(ServerLevel level, BlockPos middle, Direction facing, Player player) {
         if (!player.mayBuild() || !stands(level, middle, facing, ANCHOR)) return;
-        // Until the furniture can be packed as well (R09-B), it would be left behind.
-        var furniture = TentFitting.standing(level, middle, facing);
-        if (!furniture.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_furnished", TentFitting.labels(furniture)), true);
-            return;
-        }
         AABB room = AABB.encapsulatingFullBlocks(ROOM.getFirst().at(middle, facing), ROOM.getLast().at(middle, facing));
         if (!level.getEntitiesOfClass(LivingEntity.class, room, someone -> !someone.isSpectator() && !(someone instanceof ArmorStand)).isEmpty()) {
             player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_occupied"), true);
             return;
         }
+        // The furniture goes along. Everything is checked and written down before the first block is touched.
+        var furniture = TentFitting.standing(level, middle, facing);
+        Component problem = TentFitting.unready(level, furniture, middle, facing);
+        ItemStack kit = problem != null ? ItemStack.EMPTY
+            : TentPack.kit(furniture.stream().map(fitting -> fitting.pack(level, middle, facing)).toList(), level.registryAccess()).orElse(ItemStack.EMPTY);
+        if (kit.isEmpty()) {
+            player.displayClientMessage(problem != null ? problem : Component.translatable("message.lao_t2_brownie.tent_unpackable"), true);
+            return;
+        }
+        furniture.forEach(fitting -> fitting.take(level, middle, facing));
         BlockPos anchor = ANCHOR.at(middle, facing);
         level.setBlock(anchor, Blocks.AIR.defaultBlockState(), REMOVE);
         level.playSound(null, anchor, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1, .8F);
-        ItemStack kit = new ItemStack(ITEM.get());
+        if (!furniture.isEmpty()) player.displayClientMessage(Component.translatable("message.lao_t2_brownie.tent_packed", TentFitting.labels(furniture)), true);
         // Like a bucket, a creative player does not collect more of them. A full inventory leaves it at the player's feet.
         if (!player.hasInfiniteMaterials() || !player.getInventory().contains(kit)) player.getInventory().placeItemBackInInventory(kit);
     }

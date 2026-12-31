@@ -35,55 +35,55 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder(T2Brownie.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class TentFittingTests {
-    private static final Vec3 AISLE = new Vec3(0, 0, 0), WALL = new Vec3(-2, 1.4, -.5);
+    static final Vec3 AISLE = new Vec3(0, 0, 0), WALL = new Vec3(-2, 1.4, -.5);
 
-    private static List<Item> all() {
+    static List<Item> all() {
         return List.of(Items.LANTERN, SleepingBag.ITEM.get(), Items.CHEST, Items.CRAFTING_TABLE, Items.FURNACE, Items.ARMOR_STAND);
     }
 
-    private static ServerPlayer inTent(GameTestHelper helper, Direction door) {
+    static ServerPlayer inTent(GameTestHelper helper, Direction door) {
         var player = TentTests.camper(helper);
         helper.assertTrue(TentTests.pitch(helper, player, door, 0), "pitched");
         return player;
     }
 
     /** Carries these items, keeping the selected slot free. */
-    private static void carry(ServerPlayer player, List<Item> items) {
+    static void carry(ServerPlayer player, List<Item> items) {
         player.getInventory().clearContent();
         player.getInventory().selected = 0;
         for (int i = 0; i < items.size(); i++) player.getInventory().setItem(9 + i, new ItemStack(items.get(i)));
     }
 
     /** Clicks the wall behind the sleeping bag from the passage. */
-    private static void fit(GameTestHelper helper, ServerPlayer player, Direction door) {
+    static void fit(GameTestHelper helper, ServerPlayer player, Direction door) {
         helper.assertTrue(TentTests.use(helper, player, door, AISLE, WALL), "the wall is in reach");
     }
 
-    private static BlockState at(GameTestHelper helper, Direction door, int x, int z) {
+    static BlockState at(GameTestHelper helper, Direction door, int x, int z) {
         return helper.getLevel().getBlockState(TentTests.cell(helper, door, x, 0, z));
     }
 
-    private static List<ArmorStand> stands(GameTestHelper helper) {
+    static List<ArmorStand> stands(GameTestHelper helper) {
         return helper.getLevel().getEntitiesOfClass(ArmorStand.class, new AABB(helper.absolutePos(TentTests.MIDDLE)).inflate(5));
     }
 
-    private static int count(ServerPlayer player) {
+    static int count(ServerPlayer player) {
         return all().stream().mapToInt(item -> player.getInventory().countItem(item)).sum();
     }
 
-    private static List<BlockState> room(GameTestHelper helper, Direction door) {
+    static List<BlockState> room(GameTestHelper helper, Direction door) {
         List<BlockState> states = new ArrayList<>();
         for (Tent.Cell cell : Tent.ROOM) states.add(helper.getLevel().getBlockState(cell.at(helper.absolutePos(TentTests.MIDDLE), door)));
         return states;
     }
 
-    private static void clear(GameTestHelper helper, Direction door) {
+    static void clear(GameTestHelper helper, Direction door) {
         stands(helper).forEach(Entity::discard);
         for (Tent.Cell cell : Tent.ROOM) helper.getLevel().setBlock(cell.at(helper.absolutePos(TentTests.MIDDLE), door), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(TentTests.MIDDLE)).inflate(9)).forEach(ItemEntity::discard);
     }
 
-    private static void done(GameTestHelper helper, ServerPlayer player, Direction door) {
+    static void done(GameTestHelper helper, ServerPlayer player, Direction door) {
         clear(helper, door);
         RifleTests.leave(helper, player);
     }
@@ -209,20 +209,10 @@ public final class TentFittingTests {
     }
 
     @GameTest(template = "plot")
-    public static void aFurnishedTentStaysUp(GameTestHelper helper) {
+    public static void tearingLeavesTheFurniture(GameTestHelper helper) {
         Direction door = Direction.NORTH;
         var player = inTent(helper, door);
         BlockPos front = TentTests.cell(helper, door, 0, 1, 2);
-        for (Item item : all()) {
-            carry(player, List.of(item));
-            fit(helper, player, door);
-            helper.assertValueEqual(count(player), 0, "fitted " + item);
-            player.moveTo(Vec3.atBottomCenterOf(TentTests.cell(helper, door, 0, 0, 5)));
-            TentTests.click(player, front, true);
-            helper.assertTrue(TentTests.cloth(helper) == 56 && player.getInventory().countItem(Tent.ITEM.get()) == 0, "not folded with " + item);
-            clear(helper, door);
-        }
-        // Tearing the cloth leaves the furniture where it is.
         carry(player, all());
         fit(helper, player, door);
         player.moveTo(Vec3.atBottomCenterOf(TentTests.cell(helper, door, 0, 0, 5)));

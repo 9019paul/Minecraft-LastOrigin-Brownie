@@ -2,15 +2,22 @@ package dev.lastorigin.brownie;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.CompoundContainer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
@@ -18,8 +25,10 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -29,24 +38,33 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * The furniture with a fixed place in the tent. A piece counts as fitted while it really stands in its place, so there is
- * no second record that could disagree with the world.
+ * no second record that could disagree with the world. A folded tent keeps its pieces as in TentPack.
  */
-enum TentFitting {
-    LAMP(() -> Items.LANTERN, new Tent.Cell(-2, 0, -2)),
+enum TentFitting implements StringRepresentable {
+    LAMP(() -> Items.LANTERN, 0, new Tent.Cell(-2, 0, -2)),
     /** Foot first, as the item places it. The head is under the lamp. */
-    BAG(SleepingBag.ITEM, new Tent.Cell(-2, 0, 0), new Tent.Cell(-2, 0, -1)),
-    CHEST(() -> Items.CHEST, new Tent.Cell(1, 0, -2)),
-    TABLE(() -> Items.CRAFTING_TABLE, new Tent.Cell(1, 0, -1)),
-    FURNACE(() -> Items.FURNACE, new Tent.Cell(1, 0, 0)),
-    /** An entity, two blocks high. */
-    STAND(() -> Items.ARMOR_STAND, new Tent.Cell(1, 0, 1), new Tent.Cell(1, 1, 1));
+    BAG(SleepingBag.ITEM, 180, new Tent.Cell(-2, 0, 0), new Tent.Cell(-2, 0, -1)),
+    /** Everything on the right looks at the passage. */
+    CHEST(() -> Items.CHEST, 90, new Tent.Cell(1, 0, -2)),
+    TABLE(() -> Items.CRAFTING_TABLE, 0, new Tent.Cell(1, 0, -1)),
+    FURNACE(() -> Items.FURNACE, 90, new Tent.Cell(1, 0, 0)),
+    /** An entity, two blocks high. Turned from its corner towards the middle of the room. */
+    STAND(() -> Items.ARMOR_STAND, 135, new Tent.Cell(1, 0, 1), new Tent.Cell(1, 1, 1));
 
     private final Supplier<? extends Item> item;
+    /** Degrees clockwise from the side of the door. */
+    private final float turn;
     private final List<Tent.Cell> cells;
 
-    TentFitting(Supplier<? extends Item> item, Tent.Cell... cells) {
+    TentFitting(Supplier<? extends Item> item, float turn, Tent.Cell... cells) {
         this.item = item;
+        this.turn = turn;
         this.cells = List.of(cells);
+    }
+
+    @Override
+    public String getSerializedName() {
+        return name().toLowerCase(Locale.ROOT);
     }
 
     Component label() {
@@ -65,24 +83,33 @@ enum TentFitting {
         BlockPos place = cells.getFirst().at(middle, facing);
         BlockState state = level.getBlockState(place);
         return switch (this) {
-            case STAND -> !level.getEntitiesOfClass(ArmorStand.class, new AABB(place), stand -> stand.blockPosition().equals(place)).isEmpty();
-            case BAG -> {
-                BlockState head = level.getBlockState(cells.getLast().at(middle, facing));
-                yield state.is(SleepingBag.BLOCK) && state.getValue(BedBlock.PART) == BedPart.FOOT
-                    && head.is(SleepingBag.BLOCK) && head.getValue(BedBlock.PART) == BedPart.HEAD;
-            }
+            case STAND -> stand(level, middle, facing) != null;
+            // Both halves of the same bag, not of two that lie across the places.
+            case BAG -> half(state, BedPart.FOOT, facing) && half(level.getBlockState(cells.getLast().at(middle, facing)), BedPart.HEAD, facing);
             default -> state.is(((BlockItem) item.get()).getBlock());
         };
     }
 
-    /** What goes on the first cell. Everything on the right looks at the passage. */
-    private BlockState state(Direction facing) {
-        BlockState state = ((BlockItem) item.get()).getBlock().defaultBlockState();
-        return switch (this) {
-            case BAG -> state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing.getOpposite());
-            case CHEST, FURNACE -> state.setValue(BlockStateProperties.HORIZONTAL_FACING, facing.getClockWise());
-            default -> state;
-        };
+    private static boolean half(BlockState state, BedPart part, Direction facing) {
+        return state.is(SleepingBag.BLOCK) && state.getValue(BedBlock.PART) == part && state.getValue(BedBlock.FACING) == facing.getOpposite();
+    }
+
+    private ArmorStand stand(ServerLevel level, BlockPos middle, Direction facing) {
+        BlockPos place = cells.getFirst().at(middle, facing);
+        return level.getEntitiesOfClass(ArmorStand.class, new AABB(place), stand -> stand.blockPosition().equals(place)).stream().findFirst().orElse(null);
+    }
+
+    /** What goes on the first cell. */
+    private BlockState state(Direction facing, float turn) {
+        return ((BlockItem) item.get()).getBlock().defaultBlockState()
+            .trySetValue(BlockStateProperties.HORIZONTAL_FACING, Direction.fromYRot(facing.toYRot() + turn));
+    }
+
+    /** Whether nobody is in the way of this piece. */
+    boolean free(Level level, Player player, BlockPos middle, Direction facing) {
+        if (this != STAND) return cells.stream().allMatch(cell -> level.isUnobstructed(state(facing, turn), cell.at(middle, facing), CollisionContext.of(player)));
+        AABB box = EntityType.ARMOR_STAND.getDimensions().makeBoundingBox(cells.getFirst().at(middle, facing).getBottomCenter());
+        return level.noCollision(null, box) && level.getEntities(null, box).isEmpty();
     }
 
     /** Why this piece cannot go to its place, or null. */
@@ -94,30 +121,22 @@ enum TentFitting {
                 return Component.translatable("message.lao_t2_brownie.tent_fit_blocked", there.getBlock().getName(), pos.toShortString());
             }
         }
-        BlockPos place = cells.getFirst().at(middle, facing);
-        boolean free;
-        if (this == STAND) {
-            AABB box = EntityType.ARMOR_STAND.getDimensions().makeBoundingBox(place.getBottomCenter());
-            free = level.noCollision(null, box) && level.getEntities(null, box).isEmpty();
-        } else {
-            free = cells.stream().allMatch(cell -> level.isUnobstructed(state(facing), cell.at(middle, facing), CollisionContext.of(player)));
-        }
-        return free ? null : Component.translatable("message.lao_t2_brownie.tent_fit_someone", label());
+        return free(level, player, middle, facing) ? null : Component.translatable("message.lao_t2_brownie.tent_fit_someone", label());
     }
 
-    private void place(ServerLevel level, Player player, ItemStack stack, BlockPos middle, Direction facing) {
+    /** Puts this piece in its place like the item by hand. Returns whether it stands there now. */
+    private boolean place(ServerLevel level, Player player, ItemStack stack, BlockPos middle, Direction facing, float turn) {
         BlockPos pos = cells.getFirst().at(middle, facing);
         if (this == STAND) {
             var stand = EntityType.ARMOR_STAND.create(level, EntityType.createDefaultStackConfig(level, stack, player), pos, MobSpawnType.SPAWN_EGG, true, true);
-            if (stand == null) return;
-            // Turned from its corner towards the middle of the room.
-            stand.moveTo(stand.getX(), stand.getY(), stand.getZ(), facing.toYRot() + 135, 0);
-            level.addFreshEntityWithPassengers(stand);
+            if (stand == null) return false;
+            stand.moveTo(stand.getX(), stand.getY(), stand.getZ(), facing.toYRot() + turn, 0);
+            if (!level.addFreshEntity(stand)) return false;
             level.playSound(null, pos, SoundEvents.ARMOR_STAND_PLACE, SoundSource.BLOCKS, .75F, .8F);
             stand.gameEvent(GameEvent.ENTITY_PLACE, player);
         } else {
-            BlockState state = state(facing);
-            level.setBlock(pos, state, Block.UPDATE_ALL);
+            BlockState state = state(facing, turn);
+            if (!level.setBlock(pos, state, Block.UPDATE_ALL)) return false;
             // A name or other data of the item stays with the block, as when it is placed by hand.
             BlockItem.updateCustomBlockEntityTag(level, player, pos, stack);
             var entity = level.getBlockEntity(pos);
@@ -130,6 +149,7 @@ enum TentFitting {
             level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * .8F);
             level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(player, state));
         }
+        return true;
     }
 
     /** Puts every missing piece the player carries into its place, or none at all. */
@@ -155,14 +175,82 @@ enum TentFitting {
         for (TentFitting fitting : carried) {
             for (ItemStack stack : player.getInventory().items) {
                 if (!stack.is(fitting.item.get())) continue;
-                fitting.place(level, player, stack, middle, facing);
-                stack.consume(1, player);
+                if (fitting.place(level, player, stack, middle, facing, fitting.turn)) stack.consume(1, player);
                 break;
             }
         }
         missing.removeAll(carried);
         tell(player, missing.isEmpty() ? Component.translatable("message.lao_t2_brownie.tent_fitted", labels(carried))
             : Component.translatable("message.lao_t2_brownie.tent_fitted_partly", labels(carried), labels(missing)));
+    }
+
+    /** Whether a folded piece can stand like this. Anything else is not a record of this tent. */
+    boolean accepts(TentPack.Piece piece) {
+        return piece.cell().equals(cells.getFirst()) && piece.item().is(item.get()) && switch (this) {
+            case STAND -> piece.turn() >= 0 && piece.turn() < 360;
+            case CHEST, FURNACE -> piece.turn() == 0 || piece.turn() == 90 || piece.turn() == 180 || piece.turn() == 270;
+            default -> piece.turn() == turn;
+        };
+    }
+
+    /** Why these pieces cannot be folded yet, or null. */
+    static Component unready(ServerLevel level, List<TentFitting> fittings, BlockPos middle, Direction facing) {
+        List<TentFitting> used = fittings.stream().filter(fitting -> fitting.used(level, middle, facing)).toList();
+        if (!used.isEmpty()) return Component.translatable("message.lao_t2_brownie.tent_used", labels(used));
+        List<TentFitting> filled = fittings.stream().filter(fitting -> fitting.filled(level, middle, facing)).toList();
+        return filled.isEmpty() ? null : Component.translatable("message.lao_t2_brownie.tent_filled", labels(filled));
+    }
+
+    /** Whether somebody has it open. What lies on a crafting table goes back to its user anyway. */
+    private boolean used(ServerLevel level, BlockPos middle, Direction facing) {
+        return level.getBlockEntity(cells.getFirst().at(middle, facing)) instanceof Container container && level.players().stream()
+            .flatMap(player -> player.containerMenu.slots.stream())
+            .anyMatch(slot -> slot.container == container || slot.container instanceof CompoundContainer both && both.contains(container));
+    }
+
+    // Until the content can be packed as well (R09-D), it would be lost.
+    private boolean filled(ServerLevel level, BlockPos middle, Direction facing) {
+        if (this == STAND) {
+            ArmorStand stand = stand(level, middle, facing);
+            return List.of(EquipmentSlot.values()).stream().anyMatch(stand::hasItemInSlot);
+        }
+        return level.getBlockEntity(cells.getFirst().at(middle, facing)) instanceof Container container && !container.isEmpty();
+    }
+
+    /** A standing piece as it goes into the folded tent. Nothing is changed yet. */
+    TentPack.Piece pack(ServerLevel level, BlockPos middle, Direction facing) {
+        ItemStack stack = new ItemStack(item.get());
+        float yaw = facing.toYRot() + turn;
+        if (this == STAND) {
+            ArmorStand stand = stand(level, middle, facing);
+            stack.set(DataComponents.CUSTOM_NAME, stand.getCustomName());
+            yaw = stand.getYRot();
+        } else {
+            BlockPos pos = cells.getFirst().at(middle, facing);
+            var entity = level.getBlockEntity(pos);
+            if (entity != null) stack.applyComponents(entity.collectComponents());
+            BlockState state = level.getBlockState(pos);
+            if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) yaw = state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot();
+        }
+        return new TentPack.Piece(this, cells.getFirst(), Mth.positiveModulo(yaw - facing.toYRot(), 360), stack);
+    }
+
+    /** Takes a packed piece away without dropping it. */
+    void take(ServerLevel level, BlockPos middle, Direction facing) {
+        if (this == STAND) {
+            stand(level, middle, facing).discard();
+            return;
+        }
+        // The head of the bag first: the foot follows it and never drops anything.
+        for (Tent.Cell cell : cells.reversed()) level.setBlock(cell.at(middle, facing), Blocks.AIR.defaultBlockState(), Tent.REMOVE);
+    }
+
+    /** Sets up what came with the tent. A piece that is refused goes to the player instead. */
+    static void unpack(ServerLevel level, Player player, List<TentPack.Piece> pieces, BlockPos middle, Direction facing) {
+        for (TentPack.Piece piece : pieces) {
+            if (!piece.fitting().place(level, player, piece.item(), middle, facing, piece.turn())) player.getInventory().placeItemBackInInventory(piece.item());
+        }
+        tell(player, Component.translatable("message.lao_t2_brownie.tent_fitted", labels(pieces.stream().map(TentPack.Piece::fitting).toList())));
     }
 
     private static void tell(Player player, Component message) {

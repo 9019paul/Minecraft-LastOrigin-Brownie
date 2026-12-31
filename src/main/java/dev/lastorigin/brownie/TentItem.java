@@ -1,23 +1,41 @@
 package dev.lastorigin.brownie;
 
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-/** The folded tent. It is pitched away from the player with the door at the clicked block, after checking every cell. */
+/**
+ * The folded tent, with the furniture that was inside. It is pitched away from the player with the door at the clicked block,
+ * after checking every cell.
+ */
 final class TentItem extends BlockItem {
     TentItem(Tent tent, Properties properties) {
         super(tent, properties);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack kit, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        super.appendHoverText(kit, context, lines, flag);
+        if (context.registries() == null) return;
+        TentPack.read(kit, context.registries()).ifPresentOrElse(furniture -> {
+            if (furniture.isEmpty()) return;
+            lines.add(Component.translatable("tooltip.lao_t2_brownie.tent").withStyle(ChatFormatting.GRAY));
+            for (TentPack.Piece piece : furniture) lines.add(Component.literal(" ").append(piece.fitting().label()).withStyle(ChatFormatting.GRAY));
+        }, () -> lines.add(Component.translatable("tooltip.lao_t2_brownie.tent_unreadable").withStyle(ChatFormatting.RED)));
     }
 
     @Override
@@ -32,13 +50,14 @@ final class TentItem extends BlockItem {
         var hit = context.getClickLocation().subtract(clicked.getCenter());
         var doorway = new Tent.Cell(hit.x * right.getStepX() + hit.z * right.getStepZ() > 0 ? -1 : 0, 0, 2);
         BlockPos middle = clicked.subtract(doorway.at(BlockPos.ZERO, facing));
-        Component problem = problem(context, player, middle, facing);
+        var furniture = TentPack.read(context.getItemInHand(), level.registryAccess()).orElse(null);
+        Component problem = furniture == null ? Component.translatable("message.lao_t2_brownie.tent_unreadable") : problem(context, player, middle, facing, furniture);
         if (problem != null) {
             if (!level.isClientSide) player.displayClientMessage(problem, true);
             return InteractionResult.FAIL;
         }
-        if (!level.isClientSide) {
-            ((Tent) getBlock()).pitch(level, middle, facing);
+        if (level instanceof ServerLevel server) {
+            ((Tent) getBlock()).pitch(level, middle, facing, furniture.isEmpty() ? null : () -> TentFitting.unpack(server, player, furniture, middle, facing));
             level.playSound(null, clicked, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1, .7F);
             context.getItemInHand().consume(1, player);
         }
@@ -46,7 +65,7 @@ final class TentItem extends BlockItem {
     }
 
     /** Why the tent does not fit here, or null. Nothing is changed. */
-    private Component problem(BlockPlaceContext context, Player player, BlockPos middle, Direction facing) {
+    private Component problem(BlockPlaceContext context, Player player, BlockPos middle, Direction facing, List<TentPack.Piece> furniture) {
         Level level = context.getLevel();
         for (var cells : List.of(Tent.CELLS, Tent.ROOM)) {
             for (Tent.Cell cell : cells) {
@@ -73,6 +92,11 @@ final class TentItem extends BlockItem {
             BlockState cloth = getBlock().defaultBlockState().setValue(Tent.FACING, facing).setValue(Tent.PART, i);
             if (!level.isUnobstructed(cloth, Tent.CELLS.get(i).at(middle, facing), CollisionContext.of(player))) {
                 return Component.translatable("message.lao_t2_brownie.tent_someone");
+            }
+        }
+        for (TentPack.Piece piece : furniture) {
+            if (!piece.fitting().free(level, player, middle, facing)) {
+                return Component.translatable("message.lao_t2_brownie.tent_furniture_someone", piece.fitting().label());
             }
         }
         return null;

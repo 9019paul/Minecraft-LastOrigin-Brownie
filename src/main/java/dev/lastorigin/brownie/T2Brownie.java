@@ -12,6 +12,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class T2Brownie {
     public static final String MOD_ID = "lao_t2_brownie";
     static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
+    /** From the first builds and no longer offered. It stays registered so that worlds of that time keep theirs. */
     static final DeferredItem<Item> TEST_CARD = ITEMS.registerSimpleItem("test_card");
     static final DeferredItem<Item> BOUND_RIFLE = ITEMS.registerSimpleItem("bound_rifle", new Item.Properties().durability(RifleAmmo.DURABILITY));
     static final DeferredItem<Item> RIFLE_AMMO = ITEMS.registerSimpleItem("rifle_ammo");
@@ -29,9 +30,7 @@ public final class T2Brownie {
     }
 
     private void addCreativeItem(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
-            event.accept(TEST_CARD);
-        } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
+        if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(RIFLE_AMMO);
             event.accept(Ghillie.HOOD);
             event.accept(Ghillie.CAPE);

@@ -1,0 +1,18 @@
+The mod was loaded from the built JAR in the mods folder of a separate game, not from its source.
+GAMETEST 76 passed (gradlew runGameTestServer)
+JOURNEY OK new survival world of the normal kind, own look, walking, running, vanilla look with B
+JOURNEY OK owns a rifle, nothing in the bag
+JOURNEY OK 64 rounds from four copper and powder in the 2x2 field
+JOURNEY OK target shot dead, magazine emptied, reloaded, rounds add up
+JOURNEY OK ghillie hood and cape, sleeping bag, tent and the furniture made with the recipe book
+JOURNEY OK ghillie suit worn, shown in the equipment screen, prone
+JOURNEY OK slept until morning in the sleeping bag alone, picked up, respawn point cleared
+JOURNEY OK tent pitched, door, furnished, suit on the stand
+JOURNEY OK rifle serviced with one ingot
+JOURNEY OK slept in the tent, died, woke up in the tent with the rifle, things fetched
+JOURNEY OK folded, to the nether and back, rifle drawn there, same camp with the door to the east
+JOURNEY OK camp, bag and rifle the same after saving and loading
+LOOKS OK GUI scale 1 to 3, English, poison, absorption, under water, riding, creative, F1, F3, left main hand
+REMOVED OK the same world opens without the mod, only its own blocks and items are gone
+LOG no warning or error of this mod
+JOURNEY COMPLETE

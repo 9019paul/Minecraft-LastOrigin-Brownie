@@ -90,7 +90,7 @@ final class BrownieHud {
         Minecraft game = Minecraft.getInstance();
         LocalPlayer player = game.player;
         return enabled.getAsBoolean() && player != null && game.gameMode != null && !game.options.hideGui
-            && game.getCameraEntity() == player && !player.isSpectator() && player.isAlive()
+            && game.getCameraEntity() == player && !player.isSpectator()
             && !player.isPassenger() && !player.isSleeping() && !game.gui.getChat().isChatFocused();
     }
 

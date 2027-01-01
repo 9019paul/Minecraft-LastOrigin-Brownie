@@ -6,7 +6,10 @@ license="All Rights Reserved"
 modId="lao_t2_brownie"
 version="${mod_version}"
 displayName="T-2 Brownie"
-description="R00 development environment for the T-2 Brownie project."
+description='''
+Play survival as T-2 Brownie from Last Origin: her model and motions, a pixel HUD and equipment screen, a rifle that is always \
+with her, a ghillie suit, a sleeping bag and an army tent that folds up with everything in it. Unofficial fan work.
+'''
 
 [[dependencies.lao_t2_brownie]]
 modId="neoforge"

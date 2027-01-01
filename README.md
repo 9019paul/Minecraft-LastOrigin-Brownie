@@ -6,7 +6,7 @@
 
 ![현재 개발판의 픽셀 HUD와 브라우니](docs/R03/hud.png)
 
-## 설치하기 · V0.1 후보 빌드
+## 설치하기 · V0.1
 
 | 필요한 것 | 버전 |
 |---|---|
@@ -17,8 +17,8 @@
 
 1. 마인크래프트 런처에서 1.21.1을 한 번 실행했다가 끕니다.
 2. NeoForge 설치 프로그램을 실행해 **Install client**를 선택합니다.
-3. `lao_t2_brownie-0.1.0-rc1.jar`를 `%appdata%\.minecraft\mods` 폴더에 넣습니다. 폴더가 없으면 만듭니다. 이전 버전의 파일이 있으면 지웁니다.
-4. 런처에서 `neoforge-21.1.265`를 골라 실행합니다. **Mods** 목록에 **T-2 Brownie 0.1.0-rc1**이 보이면 됩니다.
+3. `lao_t2_brownie-0.1.0.jar`를 `%appdata%\.minecraft\mods` 폴더에 넣습니다. 폴더가 없으면 만듭니다. 이전 버전의 파일이 있으면 지웁니다.
+4. 런처에서 `neoforge-21.1.265`를 골라 실행합니다. **Mods** 목록에 **T-2 Brownie 0.1.0**이 보이면 됩니다.
 5. 처음에는 새 서바이벌 월드에서 시작하기를 권합니다. 쓰던 월드에 넣을 때는 먼저 월드 폴더를 백업합니다.
 
 JAR 파일은 이 저장소에 올리지 않습니다. 직접 만들려면 아래의 빌드 방법을 따르며, 결과는 `build/libs/`에 생깁니다.
@@ -50,9 +50,9 @@ JAR 파일은 이 저장소에 올리지 않습니다. 직접 만들려면 아�
 | R09-D | 사용자 확정 | 상자와 화로의 물건, 거치대의 방어구까지 [함께 접기](docs/R09-D/content.png) |
 | R09-E, R09-F | 사용자 확정 | [부활 지점 연동](docs/R09-F/camp.png)과 텐트 안정성 [검증](docs/R09-F/checks.txt) |
 | R10 | 사용자 확정 | 텐트 작업대에서 [소총 정비](docs/R10/service.png) |
-| R11 | 사용자 검증 대기 | [처음부터 끝까지 이어서 플레이한 통합 시험](docs/R11/journey.png)과 후보 빌드 |
+| R11 | 완료 | [처음부터 끝까지 이어서 플레이한 통합 시험](docs/R11/journey.png)과 V0.1 배포 파일 |
 
-빌드에 표시되는 버전은 `0.1.0-rc1`이고 모드 ID는 `lao_t2_brownie`입니다. 단계별 완료 여부는 [진행 기록](PROGRESS.md) 상단에서 확인합니다.
+빌드에 표시되는 버전은 `0.1.0`이고 모드 ID는 `lao_t2_brownie`입니다. 단계별 완료 여부는 [진행 기록](PROGRESS.md) 상단에서 확인합니다.
 
 ## 다른 PC에서 빌드하고 실행하기
 
@@ -73,7 +73,7 @@ javac -version
 .\gradlew.bat runClient
 ```
 
-3. 빌드 결과는 `build/libs/lao_t2_brownie-0.1.0-rc1.jar`입니다. 개발 클라이언트가 열리면 **Mods → T-2 Brownie**를 확인한 뒤 새 서바이벌 월드로 들어갑니다. 개발 인스턴스는 `run/`에 생성됩니다. 다른 PC의 월드와 개인 옵션은 복제되지 않습니다.
+3. 빌드 결과는 `build/libs/lao_t2_brownie-0.1.0.jar`입니다. 개발 클라이언트가 열리면 **Mods → T-2 Brownie**를 확인한 뒤 새 서바이벌 월드로 들어갑니다. 개발 인스턴스는 `run/`에 생성됩니다. 다른 PC의 월드와 개인 옵션은 복제되지 않습니다.
 4. 실행 오류는 `run/logs/latest.log`와 `run/crash-reports/`에서 확인합니다. Gradle에 등록된 작업은 `.\gradlew.bat tasks --all`로 조회합니다.
 
 저장소의 Wrapper를 사용하므로 전역 Gradle 설치, 별도 리소스 팩, 외부 참고용 모드 JAR은 필요하지 않습니다. macOS·Linux에서는 루트에서 `sh gradlew build`와 `sh gradlew runClient`를 사용합니다. 이번 복구 검사는 Windows에서 진행했습니다.

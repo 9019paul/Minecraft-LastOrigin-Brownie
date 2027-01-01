@@ -20,6 +20,7 @@ public final class T2Brownie {
         Ghillie.register(modBus);
         SleepingBag.register(modBus);
         Tent.register(modBus);
+        FieldWorkbench.register();
         ITEMS.register(modBus);
         BoundEquipment.register(modBus);
         RifleAmmo.register(modBus);

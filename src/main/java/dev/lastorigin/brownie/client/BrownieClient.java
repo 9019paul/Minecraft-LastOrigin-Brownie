@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.math.Axis;
 import dev.lastorigin.brownie.BrownieShot;
 import dev.lastorigin.brownie.BoundEquipment;
+import dev.lastorigin.brownie.FieldWorkbench;
 import dev.lastorigin.brownie.Ghillie;
 import dev.lastorigin.brownie.RifleAmmo;
 import dev.lastorigin.brownie.SleepingBag;
@@ -22,6 +23,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -159,6 +161,14 @@ public final class BrownieClient {
     }
 
     private void attack(InputEvent.InteractionKeyMappingTriggered event) {
+        if (event.isUseItem() && owner != null && Minecraft.getInstance().hitResult instanceof BlockHitResult hit
+                && FieldWorkbench.asked(owner, hit.getBlockPos())) {
+            // One ingot for one click. Held down, it would use them all up and then open the crafting screen with the empty hand.
+            Minecraft.getInstance().options.keyUse.setDown(false);
+            // The rifle stays out meanwhile, so its bar can be seen filling up.
+            if (BoundEquipment.selected(owner)) event.setSwingHand(false);
+            return;
+        }
         if (event.isUseItem() && owner != null && BoundEquipment.selected(owner)) {
             select(-1);
             return;

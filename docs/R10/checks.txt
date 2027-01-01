@@ -1,0 +1,13 @@
+GAMETEST 76 passed (gradlew runGameTestServer), 4 of them for the field workbench
+GAMETEST four ingots mend a worn out rifle, 375 shots each, one ingot and one message per click, full damage again, never beyond the limit, with the door to every side and after folding
+GAMETEST an intact rifle uses nothing
+GAMETEST only the table in its place in a standing tent: not in any other place of the room, outside, or after the cloth is torn
+GAMETEST only crouching and only with iron ingots, from either hand, nothing used up in creative mode, nothing for spectators
+GAMETEST crafts ammunition, both ghillie pieces and a vanilla tool, the grid comes back when closing and when somebody folds the tent meanwhile
+CLIENT OK the last good shot tells how to service the rifle
+CLIENT OK four clicks with the rifle drawn: bar and message go up by a quarter, the rifle stays out
+CLIENT OK held down: one ingot only and no crafting screen, also when the iron is used up
+CLIENT OK standing: crafting screen, 32 rounds made by hand
+CLIENT OK a table outside the tent: message, nothing used
+CLIENT OK wear and service saved and loaded
+CLIENT COMPLETE

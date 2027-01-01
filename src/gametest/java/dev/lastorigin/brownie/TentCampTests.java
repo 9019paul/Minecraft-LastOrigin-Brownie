@@ -70,7 +70,7 @@ public final class TentCampTests {
     }
 
     /** What this player has read since the last call, in the chat or as "bar" in the middle of the screen. */
-    private static List<String> chat(ServerPlayer player) {
+    static List<String> chat(ServerPlayer player) {
         var channel = (EmbeddedChannel) player.connection.getConnection().channel();
         channel.runPendingTasks();
         List<String> keys = new ArrayList<>();

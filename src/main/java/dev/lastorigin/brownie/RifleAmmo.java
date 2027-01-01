@@ -27,10 +27,12 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /** Magazine, reload and wear rules. Only the server changes the counts; the owner's client reads synced copies. */
 public final class RifleAmmo {
-    // R04 and R05 balance, listed in SPEC_V0.1.md.
+    // R04, R05 and R10 balance, listed in SPEC_V0.1.md.
     public static final int CAPACITY = 30;
     public static final int RELOAD_TICKS = 40;
     public static final int DURABILITY = 1500;
+    /** Shots mended by one iron ingot. */
+    static final int SERVICE = DURABILITY / 4;
 
     private static final DeferredRegister.DataComponents COMPONENTS =
         DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, T2Brownie.MOD_ID);
@@ -74,6 +76,15 @@ public final class RifleAmmo {
     static boolean wornOut(Player player) {
         ItemStack rifle = BoundEquipment.owned(player);
         return rifle.getDamageValue() >= rifle.getMaxDamage();
+    }
+
+    /** Mends a quarter of the full durability. Returns false if there is nothing to mend. */
+    static boolean service(ServerPlayer player) {
+        ItemStack rifle = BoundEquipment.owned(player);
+        if (rifle.getDamageValue() == 0) return false;
+        rifle.setDamageValue(Math.max(0, rifle.getDamageValue() - SERVICE));
+        BoundEquipment.store(player, rifle);
+        return true;
     }
 
     public static boolean reloading(Player player) {

@@ -107,6 +107,12 @@ enum TentFitting implements StringRepresentable {
         return state.is(SleepingBag.BLOCK) && state.getValue(BedBlock.PART) == part && state.getValue(BedBlock.FACING) == facing.getOpposite();
     }
 
+    /** Whether this is the place of the crafting table in a standing tent. The roof is right above it. */
+    static boolean isWorkbench(Level level, BlockPos pos) {
+        BlockState roof = level.getBlockState(pos.above(2));
+        return roof.getBlock() instanceof Tent && TABLE.cells.getFirst().at(Tent.middle(pos.above(2), roof), roof.getValue(Tent.FACING)).equals(pos);
+    }
+
     private ArmorStand stand(ServerLevel level, BlockPos middle, Direction facing) {
         BlockPos place = cells.getFirst().at(middle, facing);
         return level.getEntitiesOfClass(ArmorStand.class, new AABB(place), stand -> stand.blockPosition().equals(place)).stream().findFirst().orElse(null);

@@ -191,7 +191,7 @@ public final class Tent extends Block implements EntityBlock {
         return CELLS.get(state.getValue(PART));
     }
 
-    private static BlockPos middle(BlockPos pos, BlockState state) {
+    static BlockPos middle(BlockPos pos, BlockState state) {
         return pos.subtract(cell(state).at(BlockPos.ZERO, state.getValue(FACING)));
     }
 
